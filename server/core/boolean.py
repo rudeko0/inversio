@@ -1,11 +1,12 @@
-"""Булевы примитивы: биты, упаковка, преобразование Мёбиуса, вычисление АНФ."""
+"""Булевы примитивы: биты, маски, преобразование Мёбиуса, вычисление АНФ."""
 
 from __future__ import annotations
+
 from typing import Iterable, Sequence
 
 
 def bits(number: int, width: int) -> list[int]:
-    """Биты слева направо: старший бит соответствует первой переменной."""
+    """Биты слева направо: старший бит = первая переменная."""
     return [(number >> (width - 1 - i)) & 1 for i in range(width)]
 
 
@@ -38,7 +39,11 @@ def check_row(row: Sequence[int], n: int) -> None:
 
 
 def mobius(values: Sequence[int], n: int) -> list[int]:
-    """Быстрое преобразование Мёбиуса над GF(2). Инволюция: повтор возвращает исходное."""
+    """Быстрое преобразование Мёбиуса над GF(2).
+
+    Инволютивно: mobius(mobius(v, n), n) == v.
+    Из коэффициентов АНФ получает значения функции и обратно.
+    """
     check_row(values, n)
     coeff = list(values)
     for i in range(n - 1, -1, -1):
@@ -49,11 +54,8 @@ def mobius(values: Sequence[int], n: int) -> list[int]:
     return coeff
 
 
-furie = mobius  # имя из исходной программы
-
-
 def anf_eval(coeff: Sequence[int], x: int) -> int:
-    """Значение полинома Жегалкина на наборе x. Моном равен 1, если mask ⊆ x."""
+    """Значение полинома Жегалкина на наборе x (прямо по мономам)."""
     result = 0
     for mask, c in enumerate(coeff):
         if c and (x & mask) == mask:
@@ -62,7 +64,7 @@ def anf_eval(coeff: Sequence[int], x: int) -> int:
 
 
 def columns_of(numbers: Sequence[int], width: int) -> list[int]:
-    """Столбцы таблицы: один int, по биту на каждую строку."""
+    """Столбцы таблицы: один int на каждый столбец."""
     rows = [bits(v, width) for v in numbers]
     if not rows:
         return [0] * width
@@ -70,7 +72,7 @@ def columns_of(numbers: Sequence[int], width: int) -> list[int]:
 
 
 def funcs_from_map(mapping: Sequence[int], n: int, m: int) -> list[list[int]]:
-    """Отображение X → Y (список длины 2^n) в коэффициенты Жегалкина по выходам."""
+    """Отображение X → Y в коэффициенты АНФ по каждому выходу."""
     out = []
     for j in range(m):
         column = [(mapping[x] >> (m - 1 - j)) & 1 for x in range(1 << n)]
@@ -79,7 +81,7 @@ def funcs_from_map(mapping: Sequence[int], n: int, m: int) -> list[list[int]]:
 
 
 def identity_anf(n: int, m: int) -> list[list[int]]:
-    """Тождественная схема Y = X при m >= n: каждый выход — одна переменная или ноль."""
+    """Тождественная схема Y = X (при m >= n)."""
     out = []
     for j in range(m):
         row = [0] * (1 << n)

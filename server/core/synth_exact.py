@@ -1,33 +1,46 @@
-"""Алгоритм 3: точный многоуровневый синтез поиском по множествам сигналов.
+"""Алгоритм 3: точный многоуровневый синтез.
 
-Сигнал — столбец значений на достижимых строках Y (одно число из k = 2^n бит).
-Состояние — множество доступных сигналов. Один переход — один элемент.
-Для модели «все элементы» это BFS, для взвешенных моделей — алгоритм Дейкстры
-с ведёрной очередью (стоимости целые и малые).
+Состояние — множество доступных столбцов-сигналов на достижимых строках.
+Переход — один вентиль (НЕ/И/ИЛИ). BFS при единичных весах,
+ведёрная очередь Дейкстры при весах (2, 6).
+
+Первое извлечение цели минимально: веса неотрицательны,
+очередь упорядочена по стоимости, дедупликация по множеству безопасна.
 """
 
 from __future__ import annotations
+
 from itertools import combinations, permutations
 from functools import lru_cache
+
 from .boolean import columns_of
 from .circuit import Circuit
-
-STATE_CAP = 120_000
-WEIGHTS = {"gates": (1, 1), "binary": (0, 1), "transistors": (2, 6)}
+from .constants import (
+    COST_WEIGHTS,
+    EXACT_MAX_ROWS,
+    STATE_CAP,
+    GateOp,
+    INPUT_PREFIX,
+)
 
 
 def _circuit_from_path(path, inputs, targets, m, ones) -> Circuit | None:
+    """Восстановить нетлист из пути поиска.
+
+    Если сигнал оказался дополнением уже названного, материализуется НЕ.
+    """
     circuit = Circuit(m)
     names: dict[int, str] = {}
+
     for i, signal in enumerate(inputs, 1):
-        names[signal] = f"y{i}"
+        names[signal] = f"{INPUT_PREFIX}{i}"
 
     def name_of(signal: int):
         if signal in names:
             return names[signal]
         complement = ones ^ signal
         if complement in names:
-            gate = circuit.gate("НЕ", names[complement])
+            gate = circuit.gate(GateOp.NOT, names[complement])
             names[signal] = gate
             return gate
         return None
@@ -38,9 +51,11 @@ def _circuit_from_path(path, inputs, targets, m, ones) -> Circuit | None:
         if na is None or (b is not None and nb is None):
             return None
         names[result] = circuit.gate(op, na, nb)
+
     outputs = [name_of(t) for t in targets]
     if any(o is None for o in outputs):
         return None
+
     circuit.outputs = outputs
     return circuit
 
@@ -53,20 +68,24 @@ def search_exact(
     limit: int = 6,
     build: bool = True,
 ) -> dict:
+    """BFS/Дейкстра по множествам сигналов."""
     k = len(inverse)
-    if k > 4:
+    if k > EXACT_MAX_ROWS:
         return {"status": "unsupported"}
-    w_not, w_bin = WEIGHTS.get(model, (1, 1))
+
+    w_not, w_bin = COST_WEIGHTS.get(model, (1, 1))
     inputs = columns_of(list(inverse.keys()), m)
     targets = columns_of(list(inverse.values()), n)
     ones = (1 << k) - 1
 
     def close(signals):
         base = frozenset(signals)
+        # При бесплатных НЕ замыкаем множество дополнениями сразу
         return base | {ones ^ v for v in base} if w_not == 0 else base
 
     start = close(set(inputs))
     max_cost = limit * max(w_not, w_bin)
+
     buckets: list[list] = [[] for _ in range(max_cost + 1)]
     buckets[0].append((start, ()))
     seen = {start}
@@ -77,7 +96,9 @@ def search_exact(
         if not bucket:
             cost += 1
             continue
+
         signals, path = bucket.pop()
+
         if all(t in signals for t in targets):
             result = {
                 "status": "ok",
@@ -91,26 +112,35 @@ def search_exact(
                     return {"status": "error", "states": states}
                 result["circuit"] = circuit
             return result
+
         if len(path) >= limit:
             continue
+
         ordered = sorted(signals)
-        moves = [(ones ^ a, "НЕ", a, None, w_not) for a in ordered]
+        moves = [(ones ^ a, GateOp.NOT, a, None, w_not) for a in ordered]
+
         for a, b in combinations(ordered, 2):
-            moves.append((a & b, "И", a, b, w_bin))
-            moves.append((a | b, "ИЛИ", a, b, w_bin))
+            moves.append((a & b, GateOp.AND, a, b, w_bin))
+            moves.append((a | b, GateOp.OR, a, b, w_bin))
+
         for value, op, a, b, weight in moves:
             if value in signals:
                 continue
+
             new_signals = close(signals | {value})
             if new_signals in seen:
                 continue
+
             seen.add(new_signals)
             states += 1
             new_cost = cost + weight
+
             if new_cost <= max_cost:
                 buckets[new_cost].append((new_signals, path + ((value, op, a, b),)))
+
             if states > STATE_CAP:
                 return {"status": "capped", "states": states}
+
     return {"status": "limit", "states": states}
 
 
@@ -128,7 +158,7 @@ def _permute_column(column: int, perm, k: int) -> int:
 
 
 def _canon_key(inputs, targets, k: int) -> str:
-    """Стоимость зависит только от класса эквивалентности по перестановкам строк."""
+    """Канонический ключ для кэша: минимум по всем перестановкам строк."""
     best = None
     for perm in _perms(k):
         a = ",".join(
@@ -147,14 +177,20 @@ _EXACT_CACHE: dict[str, int | None] = {}
 
 
 def exact_cached(inverse: dict[int, int], n: int, m: int, limit: int = 8) -> int | None:
+    """Кэшированная стоимость точного синтеза."""
     k = len(inverse)
-    if k > 4:
+    if k > EXACT_MAX_ROWS:
         return None
+
     key = f"{limit}|" + _canon_key(
-        columns_of(list(inverse.keys()), m), columns_of(list(inverse.values()), n), k
+        columns_of(list(inverse.keys()), m),
+        columns_of(list(inverse.values()), n),
+        k,
     )
+
     if key in _EXACT_CACHE:
         return _EXACT_CACHE[key]
+
     result = search_exact(inverse, n, m, "gates", limit, build=False)
     value = result["length"] if result["status"] == "ok" else None
     _EXACT_CACHE[key] = value
