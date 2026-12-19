@@ -170,3 +170,11 @@ def test_enumeration_2_to_3_exact_total():
 
 def test_columns_of_matches_manual():
     assert columns_of([0b00, 0b11, 0b10], 2) == [0b011, 0b010]
+
+
+def test_exact_search_marks_scope_as_depth_limited():
+    result = search_exact({0: 0, 1: 1, 2: 2, 3: 3}, 2, 2, "gates", 1, False)
+    assert result["status"] == "ok"
+    assert result["optimal_within_limit"] is True
+    assert result["cost"] == 0
+    assert result["length"] == 0

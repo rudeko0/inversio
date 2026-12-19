@@ -74,6 +74,7 @@ class AlgoResult(BaseModel):
     verify_pass: Optional[int] = None
     verify_total: Optional[int] = None
     optimal: Optional[bool] = None
+    optimal_scope: Optional[Literal["depth_limit"]] = None
     netlist: Optional[list[dict]] = None
     outputs: Optional[list[str]] = None
     terms: Optional[list] = None

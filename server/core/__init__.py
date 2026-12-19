@@ -1,5 +1,3 @@
-"""Чистое ядро. Не импортирует ничего из server.services, server.db, fastapi."""
-
 from .boolean import (
     bits,
     pack,

@@ -94,7 +94,12 @@ def update_circuit(cid: str, data: dict):
         )
         if r.rowcount == 0:
             return None
-        return get_circuit(cid)
+
+        # Читаем обновлённую запись в том же соединении и транзакции.
+        updated = c.execute(
+            "SELECT * FROM circuits WHERE id=?", (cid,)
+        ).fetchone()
+        return _circuit_row(updated) if updated else None
 
 
 def delete_circuit(cid: str) -> bool:

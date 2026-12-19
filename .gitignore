@@ -1,3 +1,6 @@
 .pytest_cache
 venv
 inversio.db
+*.patch
+*.md
+!README.md

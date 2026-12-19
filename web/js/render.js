@@ -459,7 +459,7 @@ function renderCompare(S) {
       continue;
     }
     const width = Math.round(100 * r.cost / max);
-    const label = a.id === 'exact' ? 'минимум' : r.optimal ? 'совпал' : 'эвристика';
+    const label = a.id === 'exact' ? 'минимум в лимите' : r.optimal ? 'совпал в лимите' : 'эвристика';
     const best = S.invert && S.invert.recommended === a.id ? ' · лучший' : '';
     const cls = (a.id === 'exact' || r.optimal) ? 'tag-ok' : 'tag-warn';
     html += `<tr class="${active ? 'on' : ''}" data-algo="${a.id}">
@@ -609,7 +609,7 @@ export function renderDAG(S) {
     if (!a || !b) return;
     const x1 = a.x + 33, y1 = a.y, x2 = b.x - 33, y2 = b.y, mx = (x1 + x2) / 2;
     const w = e.color === COLORS.green ? 2 : 1.6;
-    svg += `<path class="edge${S.flow ? ' flow' : ''}" data-edge="e${i}" data-from="${e.from}" data-to="${e.to}" data-w="${w}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${e.color}" stroke-width="${w}" opacity="0.85"/>`;
+    svg += `<path class="edge" data-edge="e${i}" data-from="${e.from}" data-to="${e.to}" data-w="${w}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${e.color}" stroke-width="${w}" opacity="0.85"/>`;
   });
   for (const key in pos) {
     const { x, y, nd } = pos[key];

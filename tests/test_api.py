@@ -92,6 +92,10 @@ def test_invert_returns_three_verified_algorithms(client):
         assert r["verify_pass"] == r["verify_total"] == 4
     by = {r["algorithm"]: r for r in results}
     assert by["dnf"]["cost"] == 0 and by["qm"]["cost"] == 0 and by["exact"]["cost"] == 0
+    assert by["exact"]["optimal"] is True
+    assert by["exact"]["optimal_scope"] == "depth_limit"
+    assert by["dnf"]["optimal"] is True
+    assert by["qm"]["optimal"] is True
 
 
 def test_invert_rejects_non_invertible(client):
@@ -146,3 +150,13 @@ def test_health_check(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.slow
+def test_qm_benchmark_reference_2_to_3(client):
+    data = client.post("/api/benchmarks", json={"case_key": "2-3"}).json()
+    assert data["total"] == 1680
+    rows = {row["key"]: row for row in data["rows"]}
+    assert rows["qm"]["total"] == 5712
+    assert rows["qm"]["avg"] == 3.4
+    assert rows["qm"]["ref_match"] is True

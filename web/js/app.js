@@ -35,7 +35,7 @@ const S = {
   mode: 'anf', model: 'gates', useDC: true, perOutput: true, limit: 6, speed: 1,
   algos: { dnf: true, qm: true, exact: true },
   guides: true, dense: false,
-  step: 0, kout: 0, active: 'exact', gfilter: 'all', gsort: 'idx', flow: false, playing: false,
+  step: 0, kout: 0, active: 'exact', gfilter: 'all', gsort: 'idx', playing: false,
   selectedNode: null,
   lib: { q: '', filter: 'all', sort: 'updated', sel: new Set(), order: [], dragId: null },
   drawer: { open: false, mode: 'create', data: null },
@@ -225,70 +225,234 @@ async function loadAnalysisFor(circuit) {
   try { S.analysisCache[circuit.id] = await Api.analysis(circuit.id); } catch (_) { }
 }
 
+let analysisRequestRevision = 0;
+let invertRequestRevision = 0;
+let openRequestRevision = 0;
+let draftRevision = 0;
+let draftContextRevision = 0;
+
 async function refreshAnalysis() {
-  if (!S.current) { S.analysis = null; S.invert = null; renderAll(); return; }
+  if (!S.current) {
+    analysisRequestRevision += 1;
+    invertRequestRevision += 1;
+    S.analysis = null;
+    S.invert = null;
+    renderAll();
+    return;
+  }
+
+  const circuitId = S.current.id;
+  const requestRevision = ++analysisRequestRevision;
+
   try {
-    S.analysis = await Api.analysis(S.current.id);
-    S.analysisCache[S.current.id] = S.analysis;
+    const analysis = await Api.analysis(circuitId);
+    if (requestRevision !== analysisRequestRevision || S.current?.id !== circuitId) return;
+
+    S.analysis = analysis;
+    S.analysisCache[circuitId] = analysis;
     renderHeader(S); renderAnalysis(S); pipeline(); renderLibrary(S);
-    if (S.analysis.injective) await runInvert();
-    else { S.invert = null; S.selectedNode = null; renderInvert(S); }
-  } catch (e) { showError('Анализ: ' + e.message); }
+
+    if (analysis.injective) {
+      await runInvert(circuitId);
+    } else {
+      invertRequestRevision += 1;
+      S.invert = null;
+      S.selectedNode = null;
+      renderInvert(S);
+    }
+  } catch (e) {
+    if (requestRevision === analysisRequestRevision && S.current?.id === circuitId) {
+      showError('Анализ: ' + e.message);
+    }
+  }
 }
 
-async function runInvert() {
-  if (!S.current || !S.analysis || !S.analysis.injective) return;
+async function runInvert(expectedCircuitId = null) {
+  const circuitId = expectedCircuitId || (S.current && S.current.id);
+  const requestRevision = ++invertRequestRevision;
+  if (!circuitId || !S.current || S.current.id !== circuitId || !S.analysis || !S.analysis.injective) return;
+
   const algorithms = ALGOS.filter(a => S.algos[a.id]).map(a => a.id);
-  if (!algorithms.length) { S.invert = null; renderInvert(S); return; }
+  if (!algorithms.length) {
+    S.invert = null;
+    renderInvert(S);
+    return;
+  }
+
   try {
-    S.invert = await Api.invert(S.current.id, {
+    const result = await Api.invert(circuitId, {
       algorithms, cost_model: S.model, use_dc: S.useDC,
       per_output_order: S.perOutput, limit: S.limit,
     });
-    const ok = S.invert.results.find(r => r.algorithm === S.active && r.status === 'ok');
-    if (!ok) {
-      const first = S.invert.results.find(r => r.status === 'ok');
-      S.active = first ? first.algorithm : 'dnf';
+    if (requestRevision !== invertRequestRevision || S.current?.id !== circuitId) return;
+
+    S.invert = result;
+    const activeResult = result.results.find(
+      item => item.algorithm === S.active && item.status === 'ok'
+    );
+    if (!activeResult) {
+      const firstValid = result.results.find(item => item.status === 'ok');
+      S.active = firstValid ? firstValid.algorithm : 'dnf';
       S.selectedNode = null;
     }
     renderInvert(S); renderAnalysis(S);
-  } catch (e) { showError('Синтез: ' + e.message); }
+  } catch (e) {
+    if (requestRevision === invertRequestRevision && S.current?.id === circuitId) {
+      showError('Синтез: ' + e.message);
+    }
+  }
 }
 
 let persistTimer = null;
+let persistPromise = null;
+
 function schedulePersist(delay = 260) {
-  S.dirty = true; renderHeader(S);
+  S.dirty = true;
+  draftRevision += 1;
+  renderHeader(S);
   clearTimeout(persistTimer);
-  persistTimer = setTimeout(persist, delay);
+  persistTimer = setTimeout(() => { void persist(); }, delay);
 }
 
 async function persist() {
   clearTimeout(persistTimer);
-  S.busy = true; renderHeader(S);
-  const payload = { name: S.draft.name || 'Без имени', n: S.draft.n, m: S.draft.m, anf: S.draft.anf };
+  persistTimer = null;
+
+  if (persistPromise) {
+    const completed = await persistPromise;
+    if (!completed) return false;
+    return S.dirty ? persist() : true;
+  }
+
+  if (!S.dirty) return true;
+
+  let retryAfterSuccess = false;
+  persistPromise = (async () => {
+    let lastSaved = null;
+
+    try {
+      do {
+        const revisionAtStart = draftRevision;
+        const contextAtStart = draftContextRevision;
+        const targetId = S.current ? S.current.id : null;
+        const payload = {
+          name: S.draft.name || 'Без имени',
+          n: S.draft.n,
+          m: S.draft.m,
+          anf: S.draft.anf.map(row => row.slice()),
+        };
+
+        S.busy = true;
+        renderHeader(S);
+
+        const saved = targetId
+          ? await Api.update(targetId, payload)
+          : await Api.create(payload);
+        lastSaved = saved;
+
+        const sameDraftContext = contextAtStart === draftContextRevision;
+        const sameTarget = targetId
+          ? S.current?.id === targetId
+          : S.current === null;
+
+        // Запись уже создана/обновлена на сервере — сохраняем её в библиотеке
+        // даже тогда, когда пользователь успел перейти к другому черновику.
+        upsert(saved);
+        if (sameDraftContext && sameTarget) {
+          S.current = saved;
+        }
+
+        if (!sameDraftContext) {
+          // Пользователь уже переключился на другой черновик.
+          retryAfterSuccess = S.dirty;
+          break;
+        }
+
+        if (revisionAtStart === draftRevision) {
+          S.dirty = false;
+          break;
+        }
+
+        // Пока запрос выполнялся, черновик изменился. Повторяем сохранение
+        // уже на тот же идентификатор, используя самое новое состояние.
+        S.dirty = true;
+      } while (S.dirty);
+
+      if (lastSaved && S.current?.id === lastSaved.id) {
+        renderHeader(S);
+        renderLibrary(S);
+        await refreshAnalysis();
+      }
+      return true;
+    } catch (e) {
+      showError('Сохранение: ' + e.message);
+      return false;
+    } finally {
+      S.busy = false;
+      renderHeader(S);
+    }
+  })();
+
   try {
-    const saved = S.current ? await Api.update(S.current.id, payload) : await Api.create(payload);
-    S.current = saved; upsert(saved);
-    S.dirty = false; S.busy = false;
-    renderHeader(S); renderLibrary(S);
-    await refreshAnalysis();
-  } catch (e) {
-    S.busy = false; renderHeader(S);
-    showError('Сохранение: ' + e.message);
+    return await persistPromise;
+  } finally {
+    persistPromise = null;
+    if (retryAfterSuccess && S.dirty && !persistTimer) {
+      persistTimer = setTimeout(() => { void persist(); }, 0);
+    }
   }
 }
 
 async function openCircuit(id) {
+  const requestRevision = ++openRequestRevision;
+
   try {
-    const circuit = await Api.get(id);
-    S.current = circuit;
-    S.draft = { name: circuit.name, n: circuit.n, m: circuit.m, anf: circuit.anf.map(r => r.slice()) };
-    S.dirty = false; S.step = 0; S.kout = 0; S.selectedNode = null;
-    await refreshAnalysis();
-    renderAll();
-    const section = byId('scheme');
-    if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (e) { showError('Открытие: ' + e.message); }
+    while (requestRevision === openRequestRevision) {
+      if (S.dirty || persistTimer || persistPromise) {
+        const saved = await persist();
+        if (!saved) throw new Error('Не удалось сохранить текущие изменения.');
+      }
+
+      const contextAtStart = draftContextRevision;
+      const revisionAtStart = draftRevision;
+      const circuit = await Api.get(id);
+
+      if (requestRevision !== openRequestRevision) return;
+
+      // Пока загружалась схема, пользователь мог продолжить редактирование.
+      // В таком случае сначала сохраняем его изменения и повторяем загрузку.
+      if (
+        S.dirty || persistTimer || persistPromise ||
+        contextAtStart !== draftContextRevision || revisionAtStart !== draftRevision
+      ) {
+        continue;
+      }
+
+      draftContextRevision += 1;
+      S.current = circuit;
+      S.analysis = null;
+      S.invert = null;
+      S.draft = {
+        name: circuit.name,
+        n: circuit.n,
+        m: circuit.m,
+        anf: circuit.anf.map(row => row.slice()),
+      };
+      S.dirty = false;
+      S.step = 0;
+      S.kout = 0;
+      S.selectedNode = null;
+
+      await refreshAnalysis();
+      if (requestRevision !== openRequestRevision) return;
+      renderAll();
+      const section = byId('scheme');
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+  } catch (e) {
+    if (requestRevision === openRequestRevision) showError('Открытие: ' + e.message);
+  }
 }
 
 async function seedLibrary() {
@@ -315,12 +479,23 @@ async function seedLibrary() {
 
 /* ------------------------------ удаление ------------------------------ */
 async function deleteCircuits(ids) {
+  if (S.current && ids.includes(S.current.id) && (S.dirty || persistTimer || persistPromise)) {
+    const saved = await persist();
+    if (!saved) return;
+  }
+
   const backup = S.circuits.filter(c => ids.includes(c.id)).map(c => ({ ...c }));
   const orderBackup = S.lib.order.slice();
   S.circuits = S.circuits.filter(c => !ids.includes(c.id));
   ids.forEach(id => { S.lib.sel.delete(id); delete S.analysisCache[id]; });
   syncOrder();
-  if (S.current && ids.includes(S.current.id)) { S.current = null; S.analysis = null; S.invert = null; S.selectedNode = null; }
+  if (S.current && ids.includes(S.current.id)) {
+    draftContextRevision += 1;
+    analysisRequestRevision += 1;
+    invertRequestRevision += 1;
+    openRequestRevision += 1;
+    S.current = null; S.analysis = null; S.invert = null; S.selectedNode = null;
+  }
   renderAll();
   try {
     await Promise.all(ids.map(id => Api.remove(id)));
@@ -393,6 +568,10 @@ async function saveDrawer() {
   const mode = S.drawer.mode, id = S.drawer.data.id;
   try {
     const payload = readDrawerForm();
+    if (mode === 'edit' && S.current?.id === id && (S.dirty || persistTimer || persistPromise)) {
+      const currentSaved = await persist();
+      if (!currentSaved) throw new Error('Не удалось сохранить текущие изменения.');
+    }
     const saved = mode === 'edit' ? await Api.update(id, payload) : await Api.create(payload);
     upsert(saved);
     await loadAnalysisFor(saved);
@@ -478,7 +657,8 @@ function stopPlay() {
 }
 
 /* ------------------------------- события ------------------------------- */
-function bind() {
+function bindEditorAndSynthesisEvents() {
+
   document.querySelectorAll('[data-step-arg]').forEach(btn => {
     btn.addEventListener('click', () => stepDim(btn.dataset.stepArg, parseInt(btn.dataset.d, 10)));
   });
@@ -539,8 +719,9 @@ function bind() {
   on('presets', 'click', e => {
     const btn = e.target.closest('[data-p]'); if (!btn) return;
     const preset = PRESETS.find(p => p.key === btn.dataset.p); if (!preset) return;
+    draftContextRevision += 1;
     S.draft = { name: preset.name, n: preset.n, m: preset.m, anf: anfFromMap(preset.map, preset.n, preset.m) };
-    S.current = null; S.step = 0; S.kout = 0; S.selectedNode = null;
+    S.current = null; S.analysis = null; S.invert = null; S.step = 0; S.kout = 0; S.selectedNode = null;
     markActive('#presets [data-p]', x => x === btn);
     renderAll(); schedulePersist(60);
   });
@@ -561,7 +742,10 @@ function bind() {
     }
   });
 
-  on('savebtn', 'click', () => { persist(); toast('Схема сохранена'); });
+  on('savebtn', 'click', async () => {
+    const saved = await persist();
+    if (saved && !S.dirty) toast('Схема сохранена');
+  });
   on('rand', 'click', () => {
     const N = 1 << S.draft.n, M = 1 << S.draft.m;
     const pool = Array.from({ length: M }, (_, i) => i);
@@ -569,17 +753,19 @@ function bind() {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    draftContextRevision += 1;
     S.draft.anf = anfFromMap(pool.slice(0, N), S.draft.n, S.draft.m);
     S.draft.name = 'Случайная ' + S.draft.n + '→' + S.draft.m;
-    S.current = null; S.selectedNode = null;
+    S.current = null; S.analysis = null; S.invert = null; S.selectedNode = null;
     markActive('#presets [data-p]', () => false);
     renderAll(); schedulePersist(60);
     toast('Случайная схема построена');
   });
   on('reset', 'click', () => {
     const preset = PRESETS[0];
+    draftContextRevision += 1;
     S.draft = { name: preset.name, n: preset.n, m: preset.m, anf: anfFromMap(preset.map, preset.n, preset.m) };
-    S.current = null; S.step = 0; S.kout = 0; S.selectedNode = null;
+    S.current = null; S.analysis = null; S.invert = null; S.step = 0; S.kout = 0; S.selectedNode = null;
     S.model = 'gates'; S.useDC = true; S.perOutput = true; S.limit = 6;
     const model = byId('model'), limit = byId('limit');
     if (model) model.value = 'gates';
@@ -592,7 +778,9 @@ function bind() {
   });
   on('expjson', 'click', exportJSON);
   on('expsvg', 'click', exportSVG);
+}
 
+function bindLibraryEvents() {
   on('libsearch', 'input', e => { S.lib.q = e.target.value; renderHeader(S); renderLibrary(S); });
   on('libsearch', 'keydown', e => {
     if (e.key === 'Enter') { const s = byId('library'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -711,7 +899,9 @@ function bind() {
   on('bulkdel', 'click', () => { if (S.lib.sel.size) deleteCircuits(Array.from(S.lib.sel)); });
   on('bulkclear', 'click', () => { S.lib.sel.clear(); renderLibrary(S); });
   on('undo', 'click', restoreUndo);
+}
 
+function bindPipelineEvents() {
   on('steps', 'click', e => {
     const btn = e.target.closest('[data-step]'); if (!btn) return;
     S.step = parseInt(btn.dataset.step, 10); stopPlay(); pipeline();
@@ -720,7 +910,9 @@ function bind() {
   on('next', 'click', () => { S.step = Math.min(4, S.step + 1); stopPlay(); pipeline(); });
   on('play', 'click', () => { S.playing ? stopPlay() : startPlay(); });
   on('kout', 'change', e => { S.kout = parseInt(e.target.value, 10); pipeline(); });
+}
 
+function bindVisualizationEvents() {
   on('cmp', 'click', e => {
     const row = e.target.closest('[data-algo]'); if (!row) return;
     if (S.active !== row.dataset.algo) S.selectedNode = null;
@@ -734,13 +926,6 @@ function bind() {
     renderInvert(S);
   });
   on('gsort', 'change', e => { S.gsort = e.target.value; renderInvert(S); });
-  on('flowbtn', 'click', () => {
-    S.flow = !S.flow;
-    const btn = byId('flowbtn');
-    if (btn) btn.classList.toggle('btn-tonal', S.flow);
-    renderInvert(S);
-  });
-
   const dag = byId('dag'), tip = byId('tip');
   if (dag && tip) {
     dag.addEventListener('mousemove', e => {
@@ -779,10 +964,14 @@ function bind() {
     if (!dag) missingIds.add('dag');
     if (!tip) missingIds.add('tip');
   }
+}
 
+function bindBenchmarkEvents() {
   on('bcase', 'change', e => { S.bench.caseKey = e.target.value; });
   on('brun', 'click', runBenchmark);
+}
 
+function bindDrawerEvents() {
   on('dclose', 'click', closeDrawer);
   on('dcancel', 'click', closeDrawer);
   on('scrim', 'click', closeDrawer);
@@ -799,7 +988,9 @@ function bind() {
   };
   on('dn', 'change', syncDrawerSize);
   on('dm', 'change', syncDrawerSize);
+}
 
+function bindGlobalEvents() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       const openMenu = document.querySelector('.selmenu.open');
@@ -842,6 +1033,15 @@ function bind() {
   });
 }
 
+function bind() {
+  bindEditorAndSynthesisEvents();
+  bindLibraryEvents();
+  bindPipelineEvents();
+  bindVisualizationEvents();
+  bindBenchmarkEvents();
+  bindDrawerEvents();
+  bindGlobalEvents();
+}
 function fillViews(selected) {
   const select = byId('libview');
   if (!select) { missingIds.add('libview'); return; }

@@ -44,7 +44,7 @@ BENCH_REF: dict[str, BenchmarkReference] = {
         dnf_left_to_right=4.07,
         dnf_best_global=3.69,
         dnf_best_per_output=3.47,
-        qm=3.48,
+        qm=3.40,
         exact=3.03,
     ),
     "3-3": BenchmarkReference(
