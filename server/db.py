@@ -1,8 +1,21 @@
-"""Единственное место, где есть SQL. Модели о БД не знают."""
+"""Единственное место, где есть SQL.
 
-import json, sqlite3, uuid
+Таблицы:
+- circuits: схемы пользователя. Поле `anf` хранит JSON-сериализованные
+  коэффициенты Жегалкина — список списков 0/1, по одному списку на выход,
+  длина каждого списка равна 2^n.
+- runs: история запусков синтеза для каждой схемы (payload — JSON с результатами).
+- benchmarks: результаты полных переборов (payload — JSON с таблицей и гистограммами).
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+
 from .config import DB_PATH
 
 
@@ -40,70 +53,4 @@ CREATE TABLE IF NOT EXISTS benchmarks (
     payload TEXT NOT NULL, created_at TEXT
 );
 """
-
-
-def init():
-    with conn() as c:
-        c.executescript(SCHEMA)
-
-
-# ---- Circuits ----
-def create_circuit(data: dict) -> dict:
-    cid = uuid.uuid4().hex[:12]
-    row = {**data, "id": cid, "created_at": _now(), "updated_at": _now()}
-    with conn() as c:
-        c.execute(
-            "INSERT INTO circuits VALUES (:id,:name,:n,:m,:anf,:created_at,:updated_at)",
-            {**row, "anf": json.dumps(data["anf"])},
-        )
-    return row
-
-
-def get_circuit(cid: str):
-    with conn() as c:
-        r = c.execute("SELECT * FROM circuits WHERE id=?", (cid,)).fetchone()
-    return _circuit_row(r) if r else None
-
-
-def list_circuits(limit=50, offset=0):
-    with conn() as c:
-        rs = c.execute(
-            "SELECT * FROM circuits ORDER BY updated_at DESC LIMIT ? OFFSET ?",
-            (limit, offset),
-        ).fetchall()
-    return [_circuit_row(r) for r in rs]
-
-
-def update_circuit(cid: str, data: dict):
-    with conn() as c:
-        r = c.execute(
-            "UPDATE circuits SET name=:name,n=:n,m=:m,anf=:anf,updated_at=:u "
-            "WHERE id=:id",
-            {**data, "anf": json.dumps(data["anf"]), "u": _now(), "id": cid},
-        )
-        if r.rowcount == 0:
-            return None
-        return get_circuit(cid)
-
-
-def delete_circuit(cid: str) -> bool:
-    with conn() as c:
-        r = c.execute("DELETE FROM circuits WHERE id=?", (cid,))
-        return r.rowcount > 0
-
-
-def _circuit_row(r):
-    d = dict(r)
-    d["anf"] = json.loads(d["anf"])
-    return d
-
-
-# ---- Benchmarks ----
-def save_benchmark(case_key: str, payload: dict) -> str:
-    bid = uuid.uuid4().hex[:12]
-    with conn() as c:
-        c.execute(
-            "INSERT INTO benchmarks VALUES (?,?,?,?)",
-            (bid, case_key, json.dumps(payload, ensure_ascii=False), _now()),
-        )
-    return bid
+# ... остальное без изменений

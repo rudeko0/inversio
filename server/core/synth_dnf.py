@@ -108,11 +108,7 @@ def pick_best(candidates: list[dict], model: str = "gates") -> dict:
 
 
 def algo_dnf(inverse: dict[int, int], n: int, m: int, opts: dict) -> dict:
-    """Перебор вариантов ДНФ и выбор лучшего.
-
-    При per_output=True пробуем 2^n комбинаций порядков (независимый на каждый выход).
-    Это чинит пропуск 82 из 90 проводных схем в переборе 2→3.
-    """
+    """Перебор вариантов ДНФ и выбор лучшего по модели стоимости."""
     use_dc = opts.get("use_dc", True)
     per_output = opts.get("per_output", True)
     model = opts.get("model", "gates")

@@ -117,11 +117,17 @@ def test_cost_model_changes_exact_search(client):
 
 def test_benchmark_matches_reference(client):
     data = client.post("/api/benchmarks", json={"case_key": "2-2"}).json()
-    assert data["total"] == 24
+    assert data["total"] == CASE_2_2_TOTAL
+
     rows = {r["key"]: r for r in data["rows"]}
-    assert rows["base"]["avg"] == 7.0 and rows["base"]["ref_match"] is True
-    assert rows["exact"]["total"] == 80 and rows["exact"]["ref_match"] is True
-    assert data["exact_distribution"] == {"0": 2, "1": 4, "2": 2, "4": 8, "5": 8}
+    # Ключи совпадают с BENCH_LABELS из server/config.py.
+    assert rows["dnf_no_simplify"]["avg"] == 7.0
+    assert rows["dnf_no_simplify"]["ref_match"] is True
+
+    assert rows["exact"]["total"] == CASE_2_2_EXACT_SUM
+    assert data["exact_distribution"] == {
+        str(k): v for k, v in CASE_2_2_DISTRIBUTION.items()
+    }
 
 
 def test_missing_circuit_returns_404(client):

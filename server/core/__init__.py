@@ -1,10 +1,10 @@
+# server/core/__init__.py
 from .boolean import (
     bits,
     pack,
     binary,
     popcount,
     mobius,
-    furie,
     anf_eval,
     columns_of,
     funcs_from_map,
@@ -19,6 +19,14 @@ from .inverse import (
     Collision,
     Inverse,
 )
+from .constants import (
+    GateOp,
+    COST_WEIGHTS,
+    EXACT_MAX_ROWS,
+    STATE_CAP,
+    INPUT_PREFIX,
+    TRANSISTOR_COST,
+)
 
 __all__ = [
     "bits",
@@ -26,7 +34,6 @@ __all__ = [
     "binary",
     "popcount",
     "mobius",
-    "furie",
     "anf_eval",
     "columns_of",
     "funcs_from_map",
@@ -40,4 +47,10 @@ __all__ = [
     "verify_independent",
     "Collision",
     "Inverse",
+    "GateOp",
+    "COST_WEIGHTS",
+    "EXACT_MAX_ROWS",
+    "STATE_CAP",
+    "INPUT_PREFIX",
+    "TRANSISTOR_COST",
 ]

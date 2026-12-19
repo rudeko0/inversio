@@ -1,4 +1,5 @@
 """Полный перебор инъекций с эталонной сверкой."""
+
 from __future__ import annotations
 
 import logging
@@ -38,7 +39,11 @@ def run_benchmark(case_key: str) -> dict:
 
         per_output = [
             build_dnf(
-                inverse, n, m, [left if (mask >> i) & 1 else right for i in range(n)], True
+                inverse,
+                n,
+                m,
+                [left if (mask >> i) & 1 else right for i in range(n)],
+                True,
             )
             for mask in range(1 << n)
         ]
@@ -88,39 +93,52 @@ def _format(case_key, rows, dist, excess, done, duration) -> dict:
     for key, label in BENCH_LABELS:
         acc = rows[key]
         if not acc["cnt"]:
-            out_rows.append({"key": key, "label": label, "count": 0, "total": 0, "avg": 0.0})
+            out_rows.append(
+                {"key": key, "label": label, "count": 0, "total": 0, "avg": 0.0}
+            )
             continue
 
-        avg = acc["sum"] / acc["cnt]
+        avg = acc["sum"] / acc["cnt"]
         reference = getattr(ref, key, None)
 
-        out_rows.append({
-            "key": key,
-            "label": label,
-            "count": acc["cnt"],
-            "total": acc["sum"],
-            "avg": round(avg, 3),
-            "ref": reference,
-            "ref_match": (abs(avg - reference) < 0.02) if reference is not None else None,
-            "optimal_pct": round(100 * acc["opt"] / acc["cnt"], 1) if has_exact else None,
-            "wires": acc["wires"],
-        })
+        out_rows.append(
+            {
+                "key": key,
+                "label": label,
+                "count": acc["cnt"],
+                "total": acc["sum"],
+                "avg": round(avg, 3),
+                "ref": reference,
+                "ref_match": (abs(avg - reference) < 0.02)
+                if reference is not None
+                else None,
+                "optimal_pct": round(100 * acc["opt"] / acc["cnt"], 1)
+                if has_exact
+                else None,
+                "wires": acc["wires"],
+            }
+        )
 
     if has_exact:
-        g, p, q, e = rows["dnf_best_global"], rows["dnf_best_per_output"], rows["qm"], rows["exact"]
+        best_global = rows["dnf_best_global"]
+        best_per_output = rows["dnf_best_per_output"]
+        qm_result = rows["qm"]
+        exact_result = rows["exact"]
+
         finding = (
             f"Проверено {done} инъекций {case_key.replace('-', '→')}. "
-            f"Точный минимум — {e['sum'] / e['cnt']:.3f} элемента в среднем. "
-            f"Глобальный выбор ДНФ попадает в минимум в {100 * g['opt'] / g['cnt']:.1f} % случаев, "
-            f"порядок по выходам — {100 * p['opt'] / p['cnt']:.1f} %, "
-            f"Куайн–Маккласки — {100 * q['opt'] / q['cnt']:.1f} %. "
-            f"Схем из одних проводов: истина {e['wires']}, глобальный выбор нашёл {g['wires']}, "
-            f"порядок по выходам — {p['wires']}."
+            f"Точный минимум — {exact_result['sum'] / exact_result['cnt']:.3f} элемента в среднем. "
+            f"Глобальный выбор ДНФ попадает в минимум в {100 * best_global['opt'] / best_global['cnt']:.1f} % случаев, "
+            f"порядок по выходам — {100 * best_per_output['opt'] / best_per_output['cnt']:.1f} %, "
+            f"Куайн–Маккласки — {100 * qm_result['opt'] / qm_result['cnt']:.1f} %. "
+            f"Схем из одних проводов: истина {exact_result['wires']}, "
+            f"глобальный выбор нашёл {best_global['wires']}, "
+            f"порядок по выходам — {best_per_output['wires']}."
         )
-        if g["wires"] < e["wires"]:
+        if best_global["wires"] < exact_result["wires"]:
             finding += (
-                f" Разрыв в {e['wires'] - g['wires']} схем закрывается независимым "
-                f"порядком упрощения для каждого выхода."
+                f" Разрыв в {exact_result['wires'] - best_global['wires']} схем "
+                f"закрывается независимым порядком упрощения для каждого выхода."
             )
     else:
         finding = f"Проверено {done} преобразований; точный минимум не вычислялся."

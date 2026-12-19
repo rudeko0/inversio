@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from .boolean import bits, pack
-from .constants import (
-    COST_WEIGHTS,
-    TRANSISTOR_COST,
-    GateOp,
-    INPUT_PREFIX,
-)
+from .constants import TRANSISTOR_COST, GateOp, INPUT_PREFIX
 
 
 class Circuit:

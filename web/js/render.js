@@ -6,20 +6,24 @@ export const ALGOS = [
   { id: 'qm', name: 'Куайн–Маккласки', note: 'двухуровневый минимум', color: '#c58af9' },
   { id: 'exact', name: 'Точный синтез', note: 'поиск по сигналам', color: '#81c995' },
 ];
-export const STEPS = ['Таблица F', 'Обмен X↔Y', 'Сортировка', 'Карта Карно', 'Граф G'];
-export const MODEL_LABEL = { gates: 'все элементы', binary: 'бинарные', transistors: 'транзисторы' };
-export const MODEL_UNIT = { gates: 'элементов', binary: 'бинарных', transistors: 'транзисторов' };
 
-const C = {
-  bg: '#202124', surface: '#303134', line: '#3c4043', text: '#e8eaed', dim: '#9aa0a6', dim2: '#80868b',
-  blue: '#8ab4f8', green: '#81c995', greenSolid: '#1f3a2b', purple: '#c58af9', amber: '#fdd663',
-  red: '#f28b82', teal: '#78d9ec', olive: '#bdc1c6',
+// Подписи операций для UI: в JSON с сервера приходят "NOT"/"AND"/"OR",
+// пользователю показываем русские символы.
+export const OP_LABEL = { NOT: 'НЕ', AND: 'И', OR: 'ИЛИ' };
+
+const COLORS = {
+  bg: '#202124', surface: '#303134', line: '#3c4043',
+  text: '#e8eaed', dim: '#9aa0a6', dim2: '#80868b',
+  blue: '#8ab4f8', green: '#81c995', greenSolid: '#1f3a2b',
+  purple: '#c58af9', amber: '#fdd663', red: '#f28b82',
+  teal: '#78d9ec', olive: '#bdc1c6',
 };
+
+const byId = id => document.getElementById(id);
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const bin = (v, w) => v.toString(2).padStart(w, '0');
 const bitsOf = (v, w) => Array.from({ length: w }, (_, i) => (v >> (w - 1 - i)) & 1);
-const $ = id => document.getElementById(id);
 const setHTML = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
 
 export const PRESETS = [
@@ -395,7 +399,11 @@ function graphStageHTML(S) {
   if (!active) return '<div class="stage-empty">Схема не построена для выбранного алгоритма.</div>';
   let h = `<div class="stage-title">Схема G · ${active.gates} элементов · глубина ${active.depth}</div><div class="netlist">`;
   for (const g of active.netlist) {
-    h += `<b>${g.name}</b> = ${g.op === 'НЕ' ? 'НЕ ' + g.in[0] : g.in[0] + ' ' + g.op + ' ' + g.in[1]}<br>`;
+    const op = OP_LABEL[g.op] || g.op;
+    const expr = g.op === 'NOT'
+      ? `${op} ${g.in[0]}`
+      : `${g.in[0]} ${op} ${g.in[1]}`;
+    h += `<b>${g.name}</b> = ${expr}<br>`;
   }
   h += '<br>' + active.outputs.map((o, i) => `<i>x${i + 1}</i> = ${o}`).join(' &nbsp;·&nbsp; ');
   return h + '</div>';
@@ -477,7 +485,7 @@ function signalColumns(result, m, ys) {
   return out;
 }
 
-const opColor = op => (op === 'НЕ' ? C.purple : op === 'И' ? C.blue : C.amber);
+const opColor = op => (op === 'NOT' ? COLORS.purple : op === 'AND' ? COLORS.blue : COLORS.amber);
 
 export function applySelection(S) {
   const wrap = $('dag');
@@ -635,11 +643,12 @@ function renderGates(S) {
   const selSignal = S.selectedNode && S.selectedNode.startsWith('gate:') ? S.selectedNode.slice(5) : null;
   let html = '<thead><tr><th>Узел</th><th class="c">Элемент</th><th>Входы</th><th class="c">Глубина</th><th class="r">Столбец</th></tr></thead><tbody>';
   for (const r of rows) {
-    const color = r.g.op === 'НЕ' ? C.purple : r.g.op === 'И' ? C.blue : C.amber;
+    const color = r.g.op === 'NOT' ? COLORS.purple : r.g.op === 'AND' ? COLORS.blue : COLORS.amber;
+    const label = OP_LABEL[r.g.op] || r.g.op;
     html += `<tr class="${selSignal === r.g.name ? 'on' : ''}"><td class="mono">${r.g.name}</td>
-      <td class="c" style="color:${color}">${r.g.op}</td>
+      <td class="c" style="color:${color}">${label}</td>
       <td class="mono muted">${r.g.in.join(' · ')}</td><td class="c mono">${r.depth}</td>
-      <td class="r mono" style="color:${C.green};letter-spacing:.1em">${cols[r.g.name] || ''}</td></tr>`;
+      <td class="r mono" style="color:${COLORS.green};letter-spacing:.1em">${cols[r.g.name] || ''}</td></tr>`;
   }
   if (!rows.length) html += '<tr><td colspan="5" class="empty-cell">Нет элементов этого типа</td></tr>';
   setHTML('gates', html + '</tbody>');
