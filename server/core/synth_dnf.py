@@ -1,8 +1,7 @@
 """Алгоритм 1: жадная двухуровневая эвристика.
 
 Без orders — СДНФ по достижимым единицам с общими узлами.
-С orders — раздувание минтермов до простых импликант
-в заданном порядке переменных.
+С orders — раздувание минтермов до простых импликант в заданном порядке.
 """
 
 from __future__ import annotations
@@ -24,17 +23,13 @@ def _collect_positives(
 def _expand_term(
     y: int, off: list[int], m: int, order: list[int] | None
 ) -> tuple[int, int]:
-    """Раздуть минтерм y до простой импликанты, не задевая off.
-
-    Если order=None, раздувания не происходит (остаётся минтерм).
-    """
+    """Раздуть минтерм y до простой импликанты, не задевая off."""
     mask = (1 << m) - 1
     if order is None:
         return mask, y & mask
 
     for j in order:
         smaller = mask ^ (1 << j)
-        # Проверяем: не накроет ли уменьшенный куб ни одного запрета?
         if all((z & smaller) != (y & smaller) for z in off):
             mask = smaller
     return mask, y & mask
@@ -66,11 +61,7 @@ def _build_output(circuit: Circuit, terms: list[tuple[int, int]], m: int) -> str
 def build_dnf(
     inverse: dict[int, int], n: int, m: int, orders=None, use_dc: bool = True
 ) -> dict:
-    """Основная функция: ДНФ с опциональным раздуванием кубов.
-
-    orders — список порядков удаления переменных, по одному на выход.
-    use_dc=False превращает безразличные наборы в запреты.
-    """
+    """Основная функция: ДНФ с опциональным раздуванием кубов."""
     circuit = Circuit(m)
     all_terms = []
     universe = range(1 << m)
@@ -78,8 +69,6 @@ def build_dnf(
     for i in range(n):
         positive, negative = _collect_positives(inverse, n, i)
         positive_set = set(positive)
-
-        # Множество запретов: достижимые нули (или всё незаполненное, если dc выключены)
         off = negative if use_dc else [y for y in universe if y not in positive_set]
 
         order = orders[i] if orders is not None else None
@@ -87,7 +76,7 @@ def build_dnf(
 
         for y in positive:
             if order is not None and _is_covered(y, terms):
-                continue  # эта единица уже покрыта предыдущим кубом
+                continue
             mask, pattern = _expand_term(y, off, m, order)
             terms.append((mask, pattern))
 

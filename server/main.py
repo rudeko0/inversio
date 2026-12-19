@@ -12,7 +12,6 @@ from pathlib import Path
 from . import db
 from .routers import circuits, analysis, benchmarks, health
 
-# Настройка логирования
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
@@ -27,13 +26,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Роутеры API
 app.include_router(health.router)
 app.include_router(circuits.router)
 app.include_router(analysis.router)
 app.include_router(benchmarks.router)
 
-# Статика фронтенда
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = BASE_DIR / "web"
 

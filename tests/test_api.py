@@ -1,4 +1,3 @@
-# tests/test_api.py
 """Интеграционные тесты HTTP-слоя на изолированной базе."""
 
 import pytest
@@ -7,6 +6,10 @@ from fastapi.testclient import TestClient
 import server.db as db
 from server.main import app
 from server.core.boolean import funcs_from_map
+
+CASE_2_2_TOTAL = 24
+CASE_2_2_EXACT_SUM = 80
+CASE_2_2_DISTRIBUTION = {0: 2, 1: 4, 2: 2, 4: 8, 5: 8}
 
 
 @pytest.fixture()
@@ -39,11 +42,11 @@ def test_create_read_update_delete(client):
 
 def test_validation_rejects_bad_shape(client):
     bad = payload()
-    bad["anf"] = [[0, 1]]  # длина не 2^n
+    bad["anf"] = [[0, 1]]
     assert client.post("/api/circuits", json=bad).status_code == 422
 
     bad = payload()
-    bad["anf"][0][0] = 7  # не 0/1
+    bad["anf"][0][0] = 7
     assert client.post("/api/circuits", json=bad).status_code == 422
 
     bad = payload()
@@ -120,7 +123,6 @@ def test_benchmark_matches_reference(client):
     assert data["total"] == CASE_2_2_TOTAL
 
     rows = {r["key"]: r for r in data["rows"]}
-    # Ключи совпадают с BENCH_LABELS из server/config.py.
     assert rows["dnf_no_simplify"]["avg"] == 7.0
     assert rows["dnf_no_simplify"]["ref_match"] is True
 
@@ -138,3 +140,9 @@ def test_missing_circuit_returns_404(client):
         ).status_code
         == 404
     )
+
+
+def test_health_check(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

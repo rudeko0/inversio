@@ -7,8 +7,12 @@ export const ALGOS = [
   { id: 'exact', name: 'Точный синтез', note: 'поиск по сигналам', color: '#81c995' },
 ];
 
-// Подписи операций для UI: в JSON с сервера приходят "NOT"/"AND"/"OR",
-// пользователю показываем русские символы.
+export const STEPS = ['Таблица F', 'Обмен X↔Y', 'Сортировка', 'Карта Карно', 'Граф G'];
+
+export const MODEL_LABEL = { gates: 'все элементы', binary: 'бинарные', transistors: 'транзисторы' };
+export const MODEL_UNIT = { gates: 'элементов', binary: 'бинарных', transistors: 'транзисторов' };
+
+// В JSON с сервера приходят "NOT"/"AND"/"OR", пользователю показываем русские символы.
 export const OP_LABEL = { NOT: 'НЕ', AND: 'И', OR: 'ИЛИ' };
 
 const COLORS = {
@@ -24,7 +28,7 @@ const byId = id => document.getElementById(id);
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const bin = (v, w) => v.toString(2).padStart(w, '0');
 const bitsOf = (v, w) => Array.from({ length: w }, (_, i) => (v >> (w - 1 - i)) & 1);
-const setHTML = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const setHTML = (id, html) => { const el = byId(id); if (el) el.innerHTML = html; };
 
 export const PRESETS = [
   { key: 'parity', name: 'Бит чётности', n: 2, m: 3, map: [0, 3, 6, 5] },
@@ -43,6 +47,7 @@ export function mobiusLocal(values, n) {
   }
   return c;
 }
+
 export function anfFromMap(map, n, m) {
   const out = [];
   for (let j = 0; j < m; j++) {
@@ -52,6 +57,7 @@ export function anfFromMap(map, n, m) {
   }
   return out;
 }
+
 export function mapFromAnf(anf, n) {
   const columns = anf.map(f => mobiusLocal(f, n));
   const map = [];
@@ -62,6 +68,7 @@ export function mapFromAnf(anf, n) {
   }
   return map;
 }
+
 export function identityAnf(n, m) {
   const out = [];
   for (let j = 0; j < m; j++) {
@@ -72,6 +79,7 @@ export function identityAnf(n, m) {
   }
   return out;
 }
+
 function polyString(coeff, n, prefix) {
   const terms = [];
   for (let mask = 0; mask < coeff.length; mask++) {
@@ -85,7 +93,7 @@ function polyString(coeff, n, prefix) {
 
 /* ------------------------------- шапка ------------------------------- */
 export function renderHeader(S) {
-  const stat = $('hstat'), dirty = $('dirtychip');
+  const stat = byId('hstat'), dirty = byId('dirtychip');
   if (stat) {
     if (!S.analysis) { stat.className = 'status'; stat.textContent = 'анализ…'; }
     else if (S.analysis.injective) { stat.className = 'status status--ok'; stat.textContent = 'инъективна'; }
@@ -98,19 +106,18 @@ export function renderHeader(S) {
     dirty.textContent = S.busy ? 'сохранение…' : S.dirty ? 'не сохранено' : 'сохранено';
     dirty.className = 'status status--dirty ' + (S.busy ? 'status--warn' : S.dirty ? '' : 'status--ok');
   }
-  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  const set = (id, v) => { const el = byId(id); if (el) el.textContent = v; };
   set('lv', S.limit); set('sv', S.speed.toFixed(1) + '×');
-  /* Поля степпера синхронизируются через value и не перезаписываются под курсором. */
-  const ndEl = $('nd'), mdEl = $('md');
+  const ndEl = byId('nd'), mdEl = byId('md');
   if (ndEl && document.activeElement !== ndEl) ndEl.value = String(S.draft.n);
   if (mdEl && document.activeElement !== mdEl) mdEl.value = String(S.draft.m);
-  const nameInput = $('nameinput');
+  const nameInput = byId('nameinput');
   if (nameInput && document.activeElement !== nameInput) nameInput.value = S.draft.name;
-  const ss = $('schemesub');
+  const ss = byId('schemesub');
   if (ss) ss.textContent = S.mode === 'anf' ? 'коэффициенты' : 'таблица';
-  const cs = $('cmpsub');
+  const cs = byId('cmpsub');
   if (cs) cs.textContent = MODEL_LABEL[S.model];
-  const clear = $('searchclear');
+  const clear = byId('searchclear');
   if (clear) clear.hidden = !S.lib.q;
 }
 
@@ -145,7 +152,7 @@ export function visibleCircuits(S) {
 
 export function renderLibrary(S) {
   const rows = visibleCircuits(S);
-  const count = $('libcount');
+  const count = byId('libcount');
   if (count) count.textContent = `${rows.length} / ${S.circuits.length}`;
   const manual = S.lib.sort === 'manual';
   const allChecked = rows.length > 0 && rows.every(c => S.lib.sel.has(c.id));
@@ -179,9 +186,9 @@ export function renderLibrary(S) {
       </td></tr>`;
   }
   setHTML('libtable', html + '</tbody>');
-  const bulk = $('bulkbar');
+  const bulk = byId('bulkbar');
   if (bulk) bulk.classList.toggle('show', S.lib.sel.size > 0);
-  const bc = $('bulkcount');
+  const bc = byId('bulkcount');
   if (bc) bc.textContent = S.lib.sel.size;
 }
 
@@ -280,7 +287,7 @@ export function renderPipeline(S) {
   setHTML('steps', STEPS.map((label, i) =>
     `<button class="tab ${i === S.step ? 'on' : ''}" data-step="${i}">${label}</button>`).join('') +
     '<span class="tabs-ink" id="tabsink"></span>');
-  const sel = $('kout');
+  const sel = byId('kout');
   if (sel) {
     sel.innerHTML = Array.from({ length: S.draft.n }, (_, i) =>
       `<option value="${i}" ${i === S.kout ? 'selected' : ''}>x${i + 1}</option>`).join('');
@@ -291,7 +298,7 @@ export function renderPipeline(S) {
 }
 
 export function positionInk() {
-  const wrap = $('steps'), ink = $('tabsink');
+  const wrap = byId('steps'), ink = byId('tabsink');
   if (!wrap || !ink) return;
   const active = wrap.querySelector('.tab.on');
   if (!active) { ink.style.width = '0px'; return; }
@@ -400,9 +407,7 @@ function graphStageHTML(S) {
   let h = `<div class="stage-title">Схема G · ${active.gates} элементов · глубина ${active.depth}</div><div class="netlist">`;
   for (const g of active.netlist) {
     const op = OP_LABEL[g.op] || g.op;
-    const expr = g.op === 'NOT'
-      ? `${op} ${g.in[0]}`
-      : `${g.in[0]} ${op} ${g.in[1]}`;
+    const expr = g.op === 'NOT' ? `${op} ${g.in[0]}` : `${g.in[0]} ${op} ${g.in[1]}`;
     h += `<b>${g.name}</b> = ${expr}<br>`;
   }
   h += '<br>' + active.outputs.map((o, i) => `<i>x${i + 1}</i> = ${o}`).join(' &nbsp;·&nbsp; ');
@@ -475,7 +480,7 @@ function signalColumns(result, m, ys) {
     for (let i = 0; i < m; i++) values['y' + (i + 1)] = b[i];
     for (const g of result.netlist) {
       const [a, bb] = g.in;
-      values[g.name] = g.op === 'НЕ' ? 1 - values[a] : g.op === 'И' ? (values[a] & values[bb]) : (values[a] | values[bb]);
+      values[g.name] = g.op === 'NOT' ? 1 - values[a] : g.op === 'AND' ? (values[a] & values[bb]) : (values[a] | values[bb]);
     }
     return values;
   });
@@ -488,7 +493,7 @@ function signalColumns(result, m, ys) {
 const opColor = op => (op === 'NOT' ? COLORS.purple : op === 'AND' ? COLORS.blue : COLORS.amber);
 
 export function applySelection(S) {
-  const wrap = $('dag');
+  const wrap = byId('dag');
   if (!wrap) return;
   const svg = wrap.querySelector('svg');
   if (!svg) return;
@@ -515,7 +520,7 @@ export function applySelection(S) {
 }
 
 function setDagLabel(S) {
-  const label = $('dagr'), wrap = $('dag');
+  const label = byId('dagr'), wrap = byId('dag');
   if (!label || !wrap || !wrap._result) return;
   const algo = (ALGOS.find(a => a.id === S.active) || {}).name;
   const base = `${algo} · ${wrap._result.gates} элем.`;
@@ -526,19 +531,18 @@ function setDagLabel(S) {
 }
 
 export function renderDAG(S) {
-  const wrap = $('dag');
+  const wrap = byId('dag');
   const result = S.invert && S.invert.results.find(r => r.algorithm === S.active && r.status === 'ok');
   if (!wrap) return;
   if (!result) {
     wrap.innerHTML = '<div class="stage-empty">Граф недоступен</div>';
     wrap._cols = null; wrap._result = null; S.selectedNode = null;
-    const label = $('dagr'); if (label) label.textContent = '';
+    const label = byId('dagr'); if (label) label.textContent = '';
     return;
   }
   const m = S.draft.m;
   const ys = S.analysis ? S.analysis.inverse_table.map(r => parseInt(r.y, 2)).sort((a, b) => a - b) : [];
   const cols = signalColumns(result, m, ys);
-
   const depth = {}; for (let i = 1; i <= m; i++) depth['y' + i] = 0;
   const fan = {};
   for (const g of result.netlist) {
@@ -574,7 +578,7 @@ export function renderDAG(S) {
     if (b !== undefined && signalNode.has(b)) edges.push({ from: signalNode.get(b), to, color });
   }
   result.outputs.forEach((o, i) => {
-    if (signalNode.has(o)) edges.push({ from: signalNode.get(o), to: 'out:' + i, color: C.green });
+    if (signalNode.has(o)) edges.push({ from: signalNode.get(o), to: 'out:' + i, color: COLORS.green });
   });
 
   const layers = new Map();
@@ -593,31 +597,31 @@ export function renderDAG(S) {
   }
 
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Roboto Mono, monospace">`;
-  svg += `<rect width="${W}" height="${H}" fill="${C.bg}"/>`;
+  svg += `<rect width="${W}" height="${H}" fill="${COLORS.bg}"/>`;
   if (S.guides) {
     for (let L = 0; L < total; L++) {
-      svg += `<line x1="${PAD + L * CW + 52}" y1="14" x2="${PAD + L * CW + 52}" y2="${H - 18}" stroke="${C.line}" stroke-width="1"/>`;
-      svg += `<text x="${PAD + L * CW + 52}" y="${H - 6}" fill="${C.dim2}" font-size="9" text-anchor="middle">${L === 0 ? 'входы' : L === outLayer ? 'выходы' : 'ур. ' + L}</text>`;
+      svg += `<line x1="${PAD + L * CW + 52}" y1="14" x2="${PAD + L * CW + 52}" y2="${H - 18}" stroke="${COLORS.line}" stroke-width="1"/>`;
+      svg += `<text x="${PAD + L * CW + 52}" y="${H - 6}" fill="${COLORS.dim2}" font-size="9" text-anchor="middle">${L === 0 ? 'входы' : L === outLayer ? 'выходы' : 'ур. ' + L}</text>`;
     }
   }
   edges.forEach((e, i) => {
     const a = pos[e.from], b = pos[e.to];
     if (!a || !b) return;
     const x1 = a.x + 33, y1 = a.y, x2 = b.x - 33, y2 = b.y, mx = (x1 + x2) / 2;
-    const w = e.color === C.green ? 2 : 1.6;
+    const w = e.color === COLORS.green ? 2 : 1.6;
     svg += `<path class="edge${S.flow ? ' flow' : ''}" data-edge="e${i}" data-from="${e.from}" data-to="${e.to}" data-w="${w}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${e.color}" stroke-width="${w}" opacity="0.85"/>`;
   });
   for (const key in pos) {
     const { x, y, nd } = pos[key];
     const open = `<g class="gnode" data-node="${nd.key}" data-signal="${nd.signal}" opacity="1">`;
     if (nd.type === 'in') {
-      svg += `${open}<rect x="${x - 32}" y="${y - 15}" width="64" height="30" rx="15" fill="${C.surface}" stroke="${C.line}"/><text x="${x}" y="${y + 5}" fill="${C.text}" font-size="13" text-anchor="middle">${nd.label}</text></g>`;
+      svg += `${open}<rect x="${x - 32}" y="${y - 15}" width="64" height="30" rx="15" fill="${COLORS.surface}" stroke="${COLORS.line}"/><text x="${x}" y="${y + 5}" fill="${COLORS.text}" font-size="13" text-anchor="middle">${nd.label}</text></g>`;
     } else if (nd.type === 'out') {
-      svg += `${open}<rect x="${x - 32}" y="${y - 15}" width="64" height="30" rx="15" fill="${C.greenSolid}" stroke="${C.green}"/><text x="${x}" y="${y + 5}" fill="${C.green}" font-size="13" text-anchor="middle">${nd.label}</text></g>`;
+      svg += `${open}<rect x="${x - 32}" y="${y - 15}" width="64" height="30" rx="15" fill="${COLORS.greenSolid}" stroke="${COLORS.green}"/><text x="${x}" y="${y + 5}" fill="${COLORS.green}" font-size="13" text-anchor="middle">${nd.label}</text></g>`;
     } else {
       const shared = (fan[nd.signal] || 0) > 1;
       const color = opColor(nd.g.op);
-      svg += `${open}<rect x="${x - 33}" y="${y - 19}" width="66" height="38" rx="8" fill="${C.surface}" stroke="${shared ? C.amber : color}" stroke-width="${shared ? 2 : 1.4}"/><text x="${x}" y="${y - 2}" fill="${C.text}" font-size="12" text-anchor="middle">${nd.label}</text><text x="${x}" y="${y + 12}" fill="${C.dim2}" font-size="9.5" text-anchor="middle">${nd.signal}</text></g>`;
+      svg += `${open}<rect x="${x - 33}" y="${y - 19}" width="66" height="38" rx="8" fill="${COLORS.surface}" stroke="${shared ? COLORS.amber : color}" stroke-width="${shared ? 2 : 1.4}"/><text x="${x}" y="${y - 2}" fill="${COLORS.text}" font-size="12" text-anchor="middle">${nd.label}</text><text x="${x}" y="${y + 12}" fill="${COLORS.dim2}" font-size="9.5" text-anchor="middle">${nd.signal}</text></g>`;
     }
   }
   wrap.innerHTML = svg + '</svg>';
@@ -629,7 +633,7 @@ export function renderDAG(S) {
 function renderGates(S) {
   const result = S.invert && S.invert.results.find(r => r.algorithm === S.active && r.status === 'ok');
   if (!result) { setHTML('gates', '<tbody><tr><td class="empty-cell">Нет схемы</td></tr></tbody>'); return; }
-  const wrap = $('dag');
+  const wrap = byId('dag');
   const cols = (wrap && wrap._cols) || {};
   const depth = {}; for (let i = 1; i <= S.draft.m; i++) depth['y' + i] = 0;
   let rows = result.netlist.map((g, i) => {
@@ -657,9 +661,9 @@ function renderGates(S) {
 /* ------------------------------- перебор ------------------------------- */
 export function renderBench(S) {
   const state = S.bench;
-  const loading = $('bloading');
+  const loading = byId('bloading');
   if (loading) loading.classList.toggle('show', state.loading);
-  const run = $('brun'); if (run) run.disabled = state.loading;
+  const run = byId('brun'); if (run) run.disabled = state.loading;
   if (state.loading) {
     setHTML('finding', 'Идёт перебор: для 2 → 3 это 1 680 инъекций и семь реализаций на каждую.');
     return;
@@ -684,9 +688,9 @@ export function renderBench(S) {
   setHTML('hdist', histSVG(data.exact_distribution, 'элементов'));
   setHTML('hexc', histSVG(data.excess_distribution, 'лишних'));
   setHTML('finding', esc(data.finding));
-  const time = $('btime');
+  const time = byId('btime');
   if (time) time.textContent = `${data.duration_s.toFixed(2)} с`;
-  const prog = $('bprog'); if (prog) prog.style.width = '100%';
+  const prog = byId('bprog'); if (prog) prog.style.width = '100%';
 }
 
 function histSVG(obj, label) {
@@ -695,35 +699,35 @@ function histSVG(obj, label) {
   const max = Math.max(...keys.map(k => obj[k]));
   const W = 420, H = 180, PAD = 28;
   const bw = Math.min(52, (W - PAD * 2) / keys.length - 8);
-  const hues = [C.blue, C.green, C.purple, C.amber, C.teal, C.red, C.olive, '#f6aea9'];
+  const hues = [COLORS.blue, COLORS.green, COLORS.purple, COLORS.amber, COLORS.teal, COLORS.red, COLORS.olive, '#f6aea9'];
   let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" font-family="Roboto Mono, monospace">`;
-  svg += `<line x1="${PAD}" y1="${H - 30}" x2="${W - 6}" y2="${H - 30}" stroke="${C.line}"/>`;
+  svg += `<line x1="${PAD}" y1="${H - 30}" x2="${W - 6}" y2="${H - 30}" stroke="${COLORS.line}"/>`;
   keys.forEach((k, i) => {
     const value = obj[k];
     const x = PAD + i * ((W - PAD * 2) / keys.length);
     const h = (H - 62) * value / max, y = H - 30 - h;
     svg += `<rect class="bar" x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 2)}" rx="3" fill="${hues[i % hues.length]}"/>
-      <text x="${x + bw / 2}" y="${y - 7}" fill="${C.text}" font-size="11" text-anchor="middle">${value}</text>
-      <text x="${x + bw / 2}" y="${H - 12}" fill="${C.dim}" font-size="10.5" text-anchor="middle">${k}</text>`;
+      <text x="${x + bw / 2}" y="${y - 7}" fill="${COLORS.text}" font-size="11" text-anchor="middle">${value}</text>
+      <text x="${x + bw / 2}" y="${H - 12}" fill="${COLORS.dim}" font-size="10.5" text-anchor="middle">${k}</text>`;
   });
-  svg += `<text x="${W - 6}" y="14" fill="${C.dim2}" font-size="9.5" text-anchor="end">${esc(label)}</text>`;
+  svg += `<text x="${W - 6}" y="14" fill="${COLORS.dim2}" font-size="9.5" text-anchor="end">${esc(label)}</text>`;
   return svg + '</svg>';
 }
 
 /* -------------------------------- панель -------------------------------- */
 export function renderDrawer(S) {
-  const drawer = $('drawer'), scrim = $('scrim');
+  const drawer = byId('drawer'), scrim = byId('scrim');
   if (!drawer) return;
   drawer.classList.toggle('open', S.drawer.open);
   if (scrim) scrim.classList.toggle('show', S.drawer.open);
   drawer.setAttribute('aria-hidden', S.drawer.open ? 'false' : 'true');
   if (!S.drawer.open) return;
   const d = S.drawer.data;
-  $('dtitle').textContent = S.drawer.mode === 'create' ? 'Новая схема' : 'Правка схемы';
-  $('dname').value = d.name;
-  $('dn').value = d.n;
-  $('dm').value = d.m;
-  $('danf').value = d.anf.map(row => row.join(' ')).join('\n');
-  $('ddelete').style.display = S.drawer.mode === 'edit' ? '' : 'none';
-  $('derr').textContent = '';
+  byId('dtitle').textContent = S.drawer.mode === 'create' ? 'Новая схема' : 'Правка схемы';
+  byId('dname').value = d.name;
+  byId('dn').value = d.n;
+  byId('dm').value = d.m;
+  byId('danf').value = d.anf.map(row => row.join(' ')).join('\n');
+  byId('ddelete').style.display = S.drawer.mode === 'edit' ? '' : 'none';
+  byId('derr').textContent = '';
 }

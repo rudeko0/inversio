@@ -1,24 +1,25 @@
 // web/js/app.js
 import { Api } from './api.js';
 import {
-  ALGOS, PRESETS, esc, anfFromMap, mapFromAnf, identityAnf,
+  ALGOS, PRESETS, OP_LABEL, esc, anfFromMap, mapFromAnf, identityAnf,
   renderHeader, renderLibrary, renderEditor, renderAnalysis,
   renderPipeline, renderInvert, renderBench, renderDrawer, visibleCircuits,
   applySelection, positionInk,
 } from './render.js';
 
-const $ = id => document.getElementById(id);
+const byId = id => document.getElementById(id);
 const VIEWS_KEY = 'inversio.views';
 const ORDER_KEY = 'inversio.order';
 const escAttr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-
 const missingIds = new Set();
+
 function on(id, type, handler, options) {
-  const el = $(id);
+  const el = byId(id);
   if (!el) { missingIds.add(id); return null; }
   el.addEventListener(type, handler, options);
   return el;
 }
+
 function reportMissing() {
   if (!missingIds.size) return;
   const list = Array.from(missingIds).join(', ');
@@ -66,7 +67,6 @@ function initCustomSelects() {
     wrap.appendChild(btn);
     wrap.appendChild(menu);
     wrap._sel = sel; wrap._btn = btn; wrap._menu = menu;
-
     btn.addEventListener('click', () => (menu.classList.contains('open') ? closeSelect(wrap) : openSelect(wrap)));
     menu.addEventListener('click', e => {
       const opt = e.target.closest('button[data-v]');
@@ -91,6 +91,7 @@ function initCustomSelects() {
     document.querySelectorAll('.selwrap').forEach(w => closeSelect(w));
   });
 }
+
 function openSelect(wrap) {
   const { _sel: sel, _btn: btn, _menu: menu } = wrap;
   if (sel.disabled) return;
@@ -101,11 +102,13 @@ function openSelect(wrap) {
   const cur = menu.querySelector('[aria-selected="true"]') || menu.querySelector('button');
   if (cur) cur.focus();
 }
+
 function closeSelect(wrap) {
   if (!wrap._menu) return;
   wrap._menu.classList.remove('open');
   wrap._btn.setAttribute('aria-expanded', 'false');
 }
+
 function syncSelect(wrap) {
   const { _sel: sel, _btn: btn } = wrap;
   if (!sel || !btn) return;
@@ -113,16 +116,17 @@ function syncSelect(wrap) {
   btn.querySelector('.lbl').textContent = opt ? opt.text : '';
   btn.disabled = sel.disabled;
 }
+
 function syncSelects() {
   document.querySelectorAll('.selwrap').forEach(syncSelect);
 }
 
 /* --------------- гарантия редактируемости степперов --------------- */
-/* Если в разметке остался span (старая версия index.html), заменяем его
-   на настоящий input до навешивания обработчиков. */
+// Если в разметке остался span (старая версия index.html), заменяем его
+// на настоящий input до навешивания обработчиков.
 function normalizeSteppers() {
   [['nd', 'n', 'Число входов'], ['md', 'm', 'Число выходов']].forEach(([id, key, label]) => {
-    const el = $(id);
+    const el = byId(id);
     if (!el) { missingIds.add(id); return; }
     if (el.tagName === 'INPUT') return;
     const input = document.createElement('input');
@@ -141,7 +145,7 @@ function normalizeSteppers() {
 /* ------------------------------- утилиты ------------------------------- */
 let toastTimer = null;
 function toast(message, withUndo = false) {
-  const box = $('toast'), text = $('toastmsg'), undo = $('undo');
+  const box = byId('toast'), text = byId('toastmsg'), undo = byId('undo');
   if (!box || !text) { console.info('[INVERSIO]', message); return; }
   text.textContent = message;
   if (undo) undo.style.display = withUndo ? '' : 'none';
@@ -149,13 +153,15 @@ function toast(message, withUndo = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => box.classList.remove('show'), withUndo ? 8000 : 3000);
 }
+
 function showError(message) {
-  const bar = $('errbar');
+  const bar = byId('errbar');
   if (!bar) { console.error('[INVERSIO]', message); return; }
   bar.textContent = message;
   bar.classList.add('show');
   setTimeout(() => bar.classList.remove('show'), 9000);
 }
+
 window.addEventListener('error', e => showError('Ошибка интерфейса: ' + e.message));
 window.addEventListener('unhandledrejection', e => showError('Ошибка запроса: ' + ((e.reason && e.reason.message) || e.reason)));
 
@@ -164,11 +170,12 @@ function applyDim(key, value) {
   S.draft.anf = identityAnf(S.draft.n, S.draft.m);
   if (S.kout >= S.draft.n) S.kout = 0;
   S.selectedNode = null;
-  const ndEl = $('nd'), mdEl = $('md');
+  const ndEl = byId('nd'), mdEl = byId('md');
   if (ndEl) ndEl.value = String(S.draft.n);
   if (mdEl) mdEl.value = String(S.draft.m);
   renderAll(); schedulePersist(120);
 }
+
 function stepDim(key, delta) {
   const bounds = key === 'n' ? [1, 3] : [1, 4];
   const next = Math.min(bounds[1], Math.max(bounds[0], S.draft[key] + delta));
@@ -177,32 +184,39 @@ function stepDim(key, delta) {
 }
 
 function pipeline() { renderPipeline(S); syncSelects(); }
+
 function renderAll() {
   renderHeader(S); renderLibrary(S); renderEditor(S); renderAnalysis(S);
   pipeline(); renderInvert(S); renderBench(S); renderDrawer(S);
   syncSelects();
 }
+
 function upsert(circuit) {
   const i = S.circuits.findIndex(c => c.id === circuit.id);
   if (i >= 0) S.circuits[i] = circuit;
   else { S.circuits.unshift(circuit); S.lib.order.unshift(circuit.id); saveOrder(); }
 }
+
 function saveOrder() {
   try { localStorage.setItem(ORDER_KEY, JSON.stringify(S.lib.order)); } catch (_) { }
 }
+
 function syncOrder() {
   const ids = S.circuits.map(c => c.id);
   S.lib.order = S.lib.order.filter(id => ids.includes(id));
   ids.forEach(id => { if (!S.lib.order.includes(id)) S.lib.order.push(id); });
   saveOrder();
 }
+
 function syncSwitch(id, value) {
-  const el = $(id);
+  const el = byId(id);
   if (!el) return;
   el.classList.toggle('on', value);
   el.setAttribute('aria-checked', value ? 'true' : 'false');
 }
-function setText(id, value) { const el = $(id); if (el) el.textContent = value; }
+
+function setText(id, value) { const el = byId(id); if (el) el.textContent = value; }
+
 const markActive = (selector, predicate) =>
   document.querySelectorAll(selector).forEach(el => el.classList.toggle('on', predicate(el)));
 
@@ -272,7 +286,7 @@ async function openCircuit(id) {
     S.dirty = false; S.step = 0; S.kout = 0; S.selectedNode = null;
     await refreshAnalysis();
     renderAll();
-    const section = $('scheme');
+    const section = byId('scheme');
     if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { showError('Открытие: ' + e.message); }
 }
@@ -324,7 +338,7 @@ async function restoreUndo() {
   if (!S.undo) return;
   const { records, order } = S.undo;
   S.undo = null;
-  const box = $('toast');
+  const box = byId('toast');
   if (box) box.classList.remove('show');
   for (const record of records) {
     try {
@@ -345,7 +359,7 @@ async function restoreUndo() {
 
 /* ------------------------------- панель ------------------------------- */
 function openDrawer(mode, circuit) {
-  if (!$('drawer')) { showError('Панель #drawer отсутствует в разметке.'); return; }
+  if (!byId('drawer')) { showError('Панель #drawer отсутствует в разметке.'); return; }
   S.drawer = {
     open: true, mode,
     data: circuit
@@ -354,12 +368,13 @@ function openDrawer(mode, circuit) {
   };
   renderDrawer(S);
   syncSelects();
-  setTimeout(() => { const el = $('dname'); if (el) el.focus(); }, 140);
+  setTimeout(() => { const el = byId('dname'); if (el) el.focus(); }, 140);
 }
+
 function closeDrawer() { S.drawer.open = false; renderDrawer(S); }
 
 function readDrawerForm() {
-  const nameEl = $('dname'), nEl = $('dn'), mEl = $('dm'), anfEl = $('danf');
+  const nameEl = byId('dname'), nEl = byId('dn'), mEl = byId('dm'), anfEl = byId('danf');
   if (!nameEl || !nEl || !mEl || !anfEl) throw new Error('Форма недоступна');
   const name = nameEl.value.trim() || 'Без имени';
   const n = parseInt(nEl.value, 10), m = parseInt(mEl.value, 10);
@@ -392,7 +407,7 @@ async function saveDrawer() {
 async function runBenchmark() {
   if (S.bench.loading) return;
   S.bench.loading = true;
-  const prog = $('bprog');
+  const prog = byId('bprog');
   if (prog) prog.style.width = '35%';
   renderBench(S);
   const started = performance.now();
@@ -420,6 +435,7 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 400);
 }
+
 function exportJSON() {
   const payload = {
     circuit: S.current, draft: S.draft, analysis: S.analysis,
@@ -429,8 +445,9 @@ function exportJSON() {
   download(`inversio-${S.draft.n}x${S.draft.m}.json`, JSON.stringify(payload, null, 2), 'application/json');
   toast('JSON выгружен');
 }
+
 function exportSVG() {
-  const wrap = $('dag');
+  const wrap = byId('dag');
   const svg = wrap && wrap.querySelector('svg');
   if (!svg) { toast('Граф не построен'); return; }
   const clone = svg.cloneNode(true);
@@ -453,6 +470,7 @@ function startPlay() {
   };
   playTimer = setTimeout(tick, 900 / S.speed);
 }
+
 function stopPlay() {
   S.playing = false;
   clearTimeout(playTimer);
@@ -563,7 +581,7 @@ function bind() {
     S.draft = { name: preset.name, n: preset.n, m: preset.m, anf: anfFromMap(preset.map, preset.n, preset.m) };
     S.current = null; S.step = 0; S.kout = 0; S.selectedNode = null;
     S.model = 'gates'; S.useDC = true; S.perOutput = true; S.limit = 6;
-    const model = $('model'), limit = $('limit');
+    const model = byId('model'), limit = byId('limit');
     if (model) model.value = 'gates';
     if (limit) limit.value = 6;
     syncSwitch('dctog', true);
@@ -577,11 +595,11 @@ function bind() {
 
   on('libsearch', 'input', e => { S.lib.q = e.target.value; renderHeader(S); renderLibrary(S); });
   on('libsearch', 'keydown', e => {
-    if (e.key === 'Enter') { const s = $('library'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (e.key === 'Enter') { const s = byId('library'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   on('searchclear', 'click', () => {
     S.lib.q = '';
-    const input = $('libsearch');
+    const input = byId('libsearch');
     if (input) { input.value = ''; input.focus(); }
     renderHeader(S); renderLibrary(S);
   });
@@ -597,7 +615,7 @@ function bind() {
     const view = views[e.target.value];
     if (!view) return;
     S.lib.filter = view.filter; S.lib.sort = view.sort; S.lib.q = view.q || '';
-    const search = $('libsearch'), sort = $('libsort');
+    const search = byId('libsearch'), sort = byId('libsort');
     if (search) search.value = S.lib.q;
     if (sort) sort.value = S.lib.sort;
     markActive('#libfilter [data-f]', x => x.dataset.f === S.lib.filter);
@@ -718,21 +736,25 @@ function bind() {
   on('gsort', 'change', e => { S.gsort = e.target.value; renderInvert(S); });
   on('flowbtn', 'click', () => {
     S.flow = !S.flow;
-    const btn = $('flowbtn');
+    const btn = byId('flowbtn');
     if (btn) btn.classList.toggle('btn-tonal', S.flow);
     renderInvert(S);
   });
 
-  const dag = $('dag'), tip = $('tip');
+  const dag = byId('dag'), tip = byId('tip');
   if (dag && tip) {
     dag.addEventListener('mousemove', e => {
       const node = e.target.closest('[data-node]');
       if (!node || !dag._result) { tip.classList.remove('show'); return; }
       const signal = node.dataset.signal;
       const gate = dag._result.netlist.find(g => g.name === signal);
-      const expr = gate
-        ? (gate.op === 'НЕ' ? 'НЕ ' + gate.in[0] : gate.in.join(' ' + gate.op + ' '))
-        : (node.dataset.node.startsWith('out:') ? 'выход ' + node.textContent.trim() : 'вход ' + signal);
+      let expr;
+      if (gate) {
+        const op = OP_LABEL[gate.op] || gate.op;
+        expr = gate.op === 'NOT' ? `${op} ${gate.in[0]}` : gate.in.join(` ${op} `);
+      } else {
+        expr = node.dataset.node.startsWith('out:') ? 'выход ' + node.textContent.trim() : 'вход ' + signal;
+      }
       const column = (dag._cols && dag._cols[signal]) || '';
       tip.innerHTML = `<b>${esc(signal)}</b> · ${esc(expr)}<br><span class="col">${column}</span><br><span class="muted">столбец на достижимых Y</span>`;
       const rect = dag.getBoundingClientRect();
@@ -771,7 +793,7 @@ function bind() {
     if (id) deleteCircuits([id]);
   });
   const syncDrawerSize = () => {
-    const nEl = $('dn'), mEl = $('dm'), anfEl = $('danf');
+    const nEl = byId('dn'), mEl = byId('dm'), anfEl = byId('danf');
     if (!nEl || !mEl || !anfEl) return;
     anfEl.value = identityAnf(parseInt(nEl.value, 10), parseInt(mEl.value, 10)).map(r => r.join(' ')).join('\n');
   };
@@ -813,7 +835,7 @@ function bind() {
   }, { rootMargin: '0px 0px -10% 0px', threshold: 0.02 });
 
   ['library', 'scheme', 'pipeline', 'compare', 'bench'].forEach(id => {
-    const el = $(id);
+    const el = byId(id);
     if (!el) { missingIds.add(id); return; }
     navObserver.observe(el);
     revealObserver.observe(el);
@@ -821,7 +843,7 @@ function bind() {
 }
 
 function fillViews(selected) {
-  const select = $('libview');
+  const select = byId('libview');
   if (!select) { missingIds.add('libview'); return; }
   const views = JSON.parse(localStorage.getItem(VIEWS_KEY) || '{}');
   select.innerHTML = '<option value="">Сохранённые виды</option>' +
@@ -833,7 +855,7 @@ function fillViews(selected) {
 /* -------------------------------- старт -------------------------------- */
 async function init() {
   try { S.lib.order = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); } catch (_) { S.lib.order = []; }
-  const presets = $('presets');
+  const presets = byId('presets');
   if (presets) {
     presets.innerHTML = PRESETS.map(p =>
       `<button class="chip ${p.key === 'parity' ? 'on' : ''}" data-p="${p.key}">${esc(p.name)}</button>`).join('');

@@ -1,6 +1,7 @@
 """DTO — единственный контракт между фронтом и бэком."""
 
 from __future__ import annotations
+
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
@@ -48,8 +49,8 @@ class AnalysisOut(BaseModel):
     unreachable_count: int
     affine: bool
     rank_gf2: Optional[int] = None
-    forward_table: list[dict] = []  # [{x, y, bits}]
-    inverse_table: list[dict] = []  # [{y, x}]
+    forward_table: list[dict] = []
+    inverse_table: list[dict] = []
 
 
 class InvertOptions(BaseModel):
@@ -73,9 +74,9 @@ class AlgoResult(BaseModel):
     verify_pass: Optional[int] = None
     verify_total: Optional[int] = None
     optimal: Optional[bool] = None
-    netlist: Optional[list[dict]] = None  # [{name, op, in}]
+    netlist: Optional[list[dict]] = None
     outputs: Optional[list[str]] = None
-    terms: Optional[list] = None  # кубы для карты Карно
+    terms: Optional[list] = None
     states: Optional[int] = None
 
 
@@ -86,7 +87,7 @@ class InvertOut(BaseModel):
 
 
 class BenchmarkRequest(BaseModel):
-    case_key: Literal["2-2", "2-3"] = "2-3"  # 3-3 — только фоном
+    case_key: Literal["2-2", "2-3"] = "2-3"
 
 
 class BenchmarkRow(BaseModel):

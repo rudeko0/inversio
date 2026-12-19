@@ -307,8 +307,6 @@ input[type=checkbox]{width:16px;height:16px;accent-color:#8ab4f8;cursor:pointer;
 .canvas{position:relative;height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .canvas svg{display:block}
 .gnode{cursor:pointer;transition:opacity var(--t)}
-/* Ховер не перекрашивает узел, а осветляет его собственный цвет:
-   одинаково мягко работает и на сером, и на тёмно-зелёном, и на жёлтом. */
 .gnode rect{transition:filter var(--t)}
 .gnode:hover rect{filter:brightness(1.45)}
 .gnode:active rect{filter:brightness(1.75)}
@@ -333,7 +331,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:#8ab4f8;cursor:pointer;
 .progress i{display:block;height:100%;background:var(--blue);transition:width 260ms cubic-bezier(.2,0,0,1)}
 .loading{display:none;align-items:center;gap:10px;height:24px;font-size:12.5px;color:var(--text-2);margin-bottom:12px}
 .loading.show{display:flex}
-.spin{width:14px;height:14px;border-radius:50%;;border:2px solid var(--surface-2);border-top-color:var(--blue);animation:spin .8s linear infinite}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--surface-2);border-top-color:var(--blue);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .timer{width:96px;flex:none;font-family:var(--mono);font-size:12.5px;color:var(--text-2);text-align:right}
 

@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 from .boolean import bits, pack
-from .constants import TRANSISTOR_COST, GateOp, INPUT_PREFIX
+from .constants import COST_WEIGHTS, TRANSISTOR_COST, GateOp, INPUT_PREFIX
 
 
 class Circuit:
-    """Схема, в которой каждый элемент создаётся через gate().
-
-    Общие узлы: gate() возвращает имя существующего элемента
-    при тех же операции и входах. Провода и разветвления бесплатны.
-    """
+    """Схема, в которой каждый элемент создаётся через gate()."""
 
     def __init__(self, m: int):
         self.m = m
@@ -20,7 +16,7 @@ class Circuit:
 
     def gate(self, op: GateOp, a: str, b: str | None = None) -> str:
         if op.is_binary and b is not None and b < a:
-            a, b = b, a  # коммутативность И и ИЛИ
+            a, b = b, a
         key = (op, a, b)
         if key not in self.gates:
             self.gates[key] = f"t{len(self.gates) + 1}"
@@ -69,11 +65,7 @@ class Circuit:
     def netlist(self) -> list[dict]:
         """Список элементов для JSON-сериализации."""
         return [
-            {
-                "name": name,
-                "op": op.value,
-                "in": [a] if b is None else [a, b],
-            }
+            {"name": name, "op": op.value, "in": [a] if b is None else [a, b]}
             for (op, a, b), name in self.gates.items()
         ]
 

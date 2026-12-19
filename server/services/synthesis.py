@@ -106,7 +106,6 @@ def invert(n: int, m: int, anf: list[list[int]], opts: dict) -> dict:
 
         results.append(entry)
 
-    # Пометить эвристики: попали ли в точный минимум
     for entry in results:
         if (
             entry["status"] == "ok"

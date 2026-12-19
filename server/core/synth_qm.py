@@ -1,9 +1,9 @@
 """Алгоритм 2: классический Куайна–Маккласки с безразличными наборами.
 
-Четыре стадии:
+Стадии:
 1. find_primes — итеративное слияние минтермов в простые импликанты
-2. build_chart — таблица: простые импликанты × столбцы (единицы on)
-3. select_essential — эссенциальные простые (единственные держатели столбца)
+2. build_chart — таблица простых импликант × столбцы (единицы on)
+3. select_essential — эссенциальные простые
 4. petrick — метод Петрика для докрытия оставшихся столбцов
 """
 
@@ -47,7 +47,6 @@ def find_primes(minterms: list[tuple[int, int]]):
                 merged.add(second)
                 next_level.add(cube)
 
-        # Куб, который ни с кем не слился — простая импликанта
         primes.extend(cube for cube in level if cube not in merged)
         level = sorted(next_level)
 
@@ -117,7 +116,6 @@ def minimize_function(on_points, off_points, m: int, cap: int = 6):
     dont_care = universe - set(on_points) - set(off_points)
     full = (1 << m) - 1
 
-    # Don't care участвуют в слияниях, но не станут столбцами таблицы
     minterms = [(full, y) for y in set(on_points) | dont_care]
 
     chart = build_chart(find_primes(minterms), on_points, m)

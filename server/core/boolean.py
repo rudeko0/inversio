@@ -39,11 +39,7 @@ def check_row(row: Sequence[int], n: int) -> None:
 
 
 def mobius(values: Sequence[int], n: int) -> list[int]:
-    """Быстрое преобразование Мёбиуса над GF(2).
-
-    Инволютивно: mobius(mobius(v, n), n) == v.
-    Из коэффициентов АНФ получает значения функции и обратно.
-    """
+    """Быстрое преобразование Мёбиуса над GF(2). Инволютивно."""
     check_row(values, n)
     coeff = list(values)
     for i in range(n - 1, -1, -1):

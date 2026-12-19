@@ -5,9 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .core.constants import N_MIN, N_MAX, M_MIN, M_MAX, EXACT_MAX_ROWS, STATE_CAP
-
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = str(BASE_DIR / "inversio.db")
 
@@ -70,27 +67,9 @@ BENCH_LABELS = [
 
 
 PRESETS = [
-    {
-        "key": "parity",
-        "name": "Бит чётности",
-        "n": 2,
-        "m": 3,
-        "map": [0, 3, 6, 5],
-    },
-    {
-        "key": "report",
-        "name": "Пример отчёта",
-        "n": 2,
-        "m": 2,
-        "map": [1, 3, 2, 0],
-    },
-    {
-        "key": "collision",
-        "name": "Коллизия И/ИЛИ",
-        "n": 2,
-        "m": 2,
-        "map": [0, 1, 1, 3],
-    },
+    {"key": "parity", "name": "Бит чётности", "n": 2, "m": 3, "map": [0, 3, 6, 5]},
+    {"key": "report", "name": "Пример отчёта", "n": 2, "m": 2, "map": [1, 3, 2, 0]},
+    {"key": "collision", "name": "Коллизия И/ИЛИ", "n": 2, "m": 2, "map": [0, 1, 1, 3]},
     {
         "key": "toffoli",
         "name": "Тоффоли",
@@ -105,11 +84,5 @@ PRESETS = [
         "m": 3,
         "map": [0, 6, 3, 5, 1, 7, 2, 4],
     },
-    {
-        "key": "swap",
-        "name": "Обмен входов",
-        "n": 2,
-        "m": 2,
-        "map": [0, 2, 1, 3],
-    },
+    {"key": "swap", "name": "Обмен входов", "n": 2, "m": 2, "map": [0, 2, 1, 3]},
 ]

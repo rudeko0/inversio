@@ -1,4 +1,9 @@
-"""Точный многоуровневый синтез поиском по множествам сигналов.
+"""Алгоритм 3: точный многоуровневый синтез поиском по множествам сигналов.
+
+Состояние — множество доступных столбцов-сигналов на достижимых строках.
+Переход — один вентиль (НЕ/И/ИЛИ). BFS при единичных весах,
+ведёрная очередь Дайкстры при весах (2, 6).
+
 Первое извлечение цели минимально: веса неотрицательны,
 очередь упорядочена по стоимости, дедупликация по множеству безопасна.
 """
@@ -10,20 +15,11 @@ from functools import lru_cache
 
 from .boolean import columns_of
 from .circuit import Circuit
-from .constants import (
-    COST_WEIGHTS,
-    EXACT_MAX_ROWS,
-    STATE_CAP,
-    GateOp,
-    INPUT_PREFIX,
-)
+from .constants import COST_WEIGHTS, EXACT_MAX_ROWS, STATE_CAP, GateOp, INPUT_PREFIX
 
 
 def _circuit_from_path(path, inputs, targets, m, ones) -> Circuit | None:
-    """Восстановить нетлист из пути поиска.
-
-    Если сигнал оказался дополнением уже названного, материализуется НЕ.
-    """
+    """Восстановить нетлист из пути поиска."""
     circuit = Circuit(m)
     names: dict[int, str] = {}
 
@@ -63,7 +59,7 @@ def search_exact(
     limit: int = 6,
     build: bool = True,
 ) -> dict:
-    """BFS/Дейкстра по множествам сигналов."""
+    """BFS/Дайкстра по множествам сигналов."""
     k = len(inverse)
     if k > EXACT_MAX_ROWS:
         return {"status": "unsupported"}
@@ -75,7 +71,6 @@ def search_exact(
 
     def close(signals):
         base = frozenset(signals)
-        # При бесплатных НЕ замыкаем множество дополнениями сразу
         return base | {ones ^ v for v in base} if w_not == 0 else base
 
     start = close(set(inputs))
@@ -153,7 +148,7 @@ def _permute_column(column: int, perm, k: int) -> int:
 
 
 def _canon_key(inputs, targets, k: int) -> str:
-    """Канонический ключ для кэша: минимум по всем перестановкам строк."""
+    """Стоимость зависит только от класса эквивалентности по перестановкам строк."""
     best = None
     for perm in _perms(k):
         a = ",".join(

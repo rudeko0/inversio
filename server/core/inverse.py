@@ -55,6 +55,11 @@ def build_inverse(functions: Sequence[Sequence[int]], n: int) -> Inverse:
     )
 
 
+def build_inverse_from_map(mapping: dict[int, int], n: int, m: int) -> Inverse:
+    """Готовая инъекция (используется в переборе, где коллизий нет по построению)."""
+    return Inverse(True, dict(mapping), [], None, n, m)
+
+
 def affine_info(functions: Sequence[Sequence[int]], n: int) -> dict:
     """Проверка аффинности и ранг матрицы над GF(2)."""
     affine = True
@@ -69,7 +74,6 @@ def affine_info(functions: Sequence[Sequence[int]], n: int) -> dict:
     if not affine:
         return {"aff": False, "rank": None}
 
-    # Гаусс над GF(2)
     M = [row[:] for row in matrix]
     rank = 0
     for col in range(n):
@@ -91,7 +95,6 @@ def verify_independent(
     """Независимая проверка G(F(X)) = X.
 
     F считается прямо по мономам (anf_eval), G — симуляцией вентилей.
-    Это страхует от ошибок в преобразовании Мёбиуса.
     """
     passed, fails = 0, []
     for x in range(1 << n):
