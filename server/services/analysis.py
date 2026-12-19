@@ -1,22 +1,31 @@
-# server/services/analysis.py
-"""Обратимость и аффинность. Тонкая обёртка над ядром.
-
-Поле датакласса Inverse называется collisions (не coll) — см. core/inverse.py.
-"""
+"""Обратимость и аффинность: тонкая обёртка над ядром."""
 
 from __future__ import annotations
 
+import logging
+
 from ..core.boolean import mobius
 from ..core.inverse import build_inverse, affine_info
+
+logger = logging.getLogger(__name__)
 
 
 def analyze(n: int, m: int, anf: list[list[int]]) -> dict:
     inv = build_inverse(anf, n)
     aff = affine_info(anf, n)
 
-    # Прямая таблица: столбцы значений получаем преобразованием Мёбиуса.
+    if not inv.ok:
+        logger.info(
+            "Схема необратима: n=%d, m=%d, reason=%s, collisions=%d",
+            n,
+            m,
+            inv.reason,
+            len(inv.collisions),
+        )
+
     columns = [mobius(f, n) for f in anf]
     forward = []
+
     for x in range(1 << n):
         y = 0
         row_bits = []

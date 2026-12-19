@@ -1,18 +1,22 @@
-# server/services/benchmark.py
-"""Полный перебор инъекций с эталонной сверкой. Синхронно для 2-2 и 2-3."""
-
+"""Полный перебор инъекций с эталонной сверкой."""
 from __future__ import annotations
+
+import logging
 import time
 from itertools import permutations
+
 from ..config import BENCH_REF, BENCH_LABELS
 from ..core.synth_dnf import build_dnf, pick_best
 from ..core.synth_qm import algo_qm
 from ..core.synth_exact import exact_cached
 
+logger = logging.getLogger(__name__)
+
 KEYS = [k for k, _ in BENCH_LABELS]
 
 
 def run_benchmark(case_key: str) -> dict:
+    logger.info("Начат перебор: %s", case_key)
     n, m = (int(v) for v in case_key.split("-"))
     rows = {k: {"sum": 0, "cnt": 0, "opt": 0, "wires": 0} for k in KEYS}
     dist: dict[int, int] = {}
@@ -23,35 +27,36 @@ def run_benchmark(case_key: str) -> dict:
 
     for perm in permutations(range(1 << m), 1 << n):
         inverse = {perm[x]: x for x in range(len(perm))}
+
         base = build_dnf(inverse, n, m, None, True)["circuit"]
         dr = build_dnf(inverse, n, m, [right] * n, True)["circuit"]
         dl = build_dnf(inverse, n, m, [left] * n, True)["circuit"]
+
         best_global = pick_best(
             [{"circuit": base}, {"circuit": dr}, {"circuit": dl}], "gates"
         )["circuit"]
+
         per_output = [
             build_dnf(
-                inverse,
-                n,
-                m,
-                [left if (mask >> i) & 1 else right for i in range(n)],
-                True,
+                inverse, n, m, [left if (mask >> i) & 1 else right for i in range(n)], True
             )
             for mask in range(1 << n)
         ]
         best_per = pick_best(per_output, "gates")["circuit"]
+
         qm = algo_qm(inverse, n, m, {"use_dc": True, "model": "gates"})["circuit"]
         exact = exact_cached(inverse, n, m, 8)
 
         values = {
-            "base": len(base.gates),
-            "dr": len(dr.gates),
-            "dl": len(dl.gates),
-            "bestG": len(best_global.gates),
-            "bestP": len(best_per.gates),
+            "dnf_no_simplify": len(base.gates),
+            "dnf_right_to_left": len(dr.gates),
+            "dnf_left_to_right": len(dl.gates),
+            "dnf_best_global": len(best_global.gates),
+            "dnf_best_per_output": len(best_per.gates),
             "qm": len(qm.gates),
             "exact": exact,
         }
+
         for key, value in values.items():
             if value is None:
                 continue
@@ -61,48 +66,48 @@ def run_benchmark(case_key: str) -> dict:
                 rows[key]["wires"] += 1
             if exact is not None and value == exact:
                 rows[key]["opt"] += 1
+
         if exact is not None:
             dist[exact] = dist.get(exact, 0) + 1
             gap = len(best_global.gates) - exact
             excess[gap] = excess.get(gap, 0) + 1
+
         done += 1
 
-    return _format(case_key, rows, dist, excess, done, time.perf_counter() - started)
+    duration = time.perf_counter() - started
+    logger.info("Перебор %s завершён: %d инъекций за %.2f с", case_key, done, duration)
+
+    return _format(case_key, rows, dist, excess, done, duration)
 
 
 def _format(case_key, rows, dist, excess, done, duration) -> dict:
     ref = BENCH_REF[case_key]
     has_exact = rows["exact"]["cnt"] > 0
+
     out_rows = []
     for key, label in BENCH_LABELS:
         acc = rows[key]
         if not acc["cnt"]:
-            out_rows.append(
-                {"key": key, "label": label, "count": 0, "total": 0, "avg": 0.0}
-            )
+            out_rows.append({"key": key, "label": label, "count": 0, "total": 0, "avg": 0.0})
             continue
-        avg = acc["sum"] / acc["cnt"]
-        reference = ref.get(key)
-        out_rows.append(
-            {
-                "key": key,
-                "label": label,
-                "count": acc["cnt"],
-                "total": acc["sum"],
-                "avg": round(avg, 3),
-                "ref": reference,
-                "ref_match": (abs(avg - reference) < 0.02)
-                if reference is not None
-                else None,
-                "optimal_pct": round(100 * acc["opt"] / acc["cnt"], 1)
-                if has_exact
-                else None,
-                "wires": acc["wires"],
-            }
-        )
+
+        avg = acc["sum"] / acc["cnt]
+        reference = getattr(ref, key, None)
+
+        out_rows.append({
+            "key": key,
+            "label": label,
+            "count": acc["cnt"],
+            "total": acc["sum"],
+            "avg": round(avg, 3),
+            "ref": reference,
+            "ref_match": (abs(avg - reference) < 0.02) if reference is not None else None,
+            "optimal_pct": round(100 * acc["opt"] / acc["cnt"], 1) if has_exact else None,
+            "wires": acc["wires"],
+        })
 
     if has_exact:
-        g, p, q, e = rows["bestG"], rows["bestP"], rows["qm"], rows["exact"]
+        g, p, q, e = rows["dnf_best_global"], rows["dnf_best_per_output"], rows["qm"], rows["exact"]
         finding = (
             f"Проверено {done} инъекций {case_key.replace('-', '→')}. "
             f"Точный минимум — {e['sum'] / e['cnt']:.3f} элемента в среднем. "

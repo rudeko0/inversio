@@ -1,5 +1,4 @@
-# tests/test_core.py
-"""Юнит-тесты ядра. Эталонные числа получены полным перебором."""
+"""Юнит-тесты ядра."""
 
 import itertools
 import pytest
@@ -15,7 +14,12 @@ from server.core.boolean import (
 )
 from server.core.inverse import build_inverse, affine_info, verify_independent
 from server.core.synth_dnf import build_dnf, algo_dnf, pick_best
-from server.core.synth_qm import algo_qm, covers_for, cubes_of
+from server.core.synth_qm import (
+    algo_qm,
+    try_merge,
+    find_primes,
+    minimize_function,
+)
 from server.core.synth_exact import search_exact, exact_cached
 
 PARITY = {0: 0, 3: 1, 6: 2, 5: 3}  # y1=x1, y2=x1⊕x2, y3=x2
@@ -81,15 +85,27 @@ def test_parity_qm_costs_zero():
     assert len(result["circuit"].gates) == 0
 
 
+# --- Тесты классического Куайна–Маккласки ---
+
+
+def test_try_merge():
+    assert try_merge((7, 6), (7, 7)) == (6, 6)  # 110 и 111 -> 11-
+    assert try_merge((7, 6), (7, 4)) == (5, 4)  # 110 и 100 -> 1-0
+    assert try_merge((7, 6), (7, 5)) is None  # расходятся в двух битах
+    assert try_merge((7, 6), (3, 2)) is None  # разные наборы фиксированных
+
+
+def test_parity_first_output_is_single_prime():
+    covers = minimize_function((6, 5), (0, 3), 3)
+    assert covers == [[(4, 4)]]  # единственный куб "1--", то есть x1 = y1
+
+
 def test_qm_primes_for_parity_second_output():
-    covers = covers_for((3, 5), (0, 6), 3, 6)
-    masks = {cube[0] for cover in covers for cube in cover}
-    assert 0b001 in masks  # куб «--1», то есть x2 = y3
+    covers = minimize_function((3, 5), (0, 6), 3)
+    assert covers == [[(1, 1)]]  # единственный куб "--1", то есть x2 = y3
 
 
-def test_cube_count_is_three_to_m():
-    assert len(cubes_of(3)) == 27
-    assert len(cubes_of(4)) == 81
+# --- Тесты точного поиска ---
 
 
 def test_report_example_exact_minimum_is_five():

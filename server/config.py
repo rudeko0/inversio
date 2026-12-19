@@ -1,15 +1,15 @@
-# server/config.py
-"""Настройки, границы, эталонные числа перебора и стартовые схемы."""
+"""Конфигурация: границы, эталоны, пресеты."""
 
+from __future__ import annotations
+
+from dataclasses import dataclass
 from pathlib import Path
+
+from .core.constants import N_MIN, N_MAX, M_MIN, M_MAX, EXACT_MAX_ROWS, STATE_CAP
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = str(BASE_DIR / "inversio.db")
-
-N_MIN, N_MAX = 1, 3
-M_MIN, M_MAX = 1, 4
-EXACT_MAX_ROWS = 4  # 2^n <= 4: при n = 3 состояний 2^256
-BENCH_CASES = ("2-2", "2-3")
 
 COST_MODELS = {
     "gates": "все элементы (И + ИЛИ + НЕ)",
@@ -17,49 +17,72 @@ COST_MODELS = {
     "transistors": "транзисторы (НЕ 2, И/ИЛИ 6)",
 }
 
-# Эталонные средние, полученные полным перебором в исследовательской работе.
-BENCH_REF = {
-    "2-2": {"total": 24, "base": 7.00, "dr": 3.67, "dl": 3.67, "exact": 3.33},
-    "2-3": {
-        "total": 1680,
-        "base": 10.36,
-        "dr": 4.07,
-        "dl": 4.07,
-        "bestG": 3.69,
-        "bestP": 3.47,
-        "qm": 3.48,
-        "exact": 3.03,
-    },
-    "3-3": {"total": 40320, "base": 23.00, "dr": 15.27, "dl": 15.36},
+
+@dataclass
+class BenchmarkReference:
+    """Эталонные средние для сверки перебора."""
+
+    total: int
+    dnf_no_simplify: float
+    dnf_right_to_left: float
+    dnf_left_to_right: float
+    dnf_best_global: float | None = None
+    dnf_best_per_output: float | None = None
+    qm: float | None = None
+    exact: float | None = None
+
+
+BENCH_REF: dict[str, BenchmarkReference] = {
+    "2-2": BenchmarkReference(
+        total=24,
+        dnf_no_simplify=7.00,
+        dnf_right_to_left=3.67,
+        dnf_left_to_right=3.67,
+        exact=3.33,
+    ),
+    "2-3": BenchmarkReference(
+        total=1680,
+        dnf_no_simplify=10.36,
+        dnf_right_to_left=4.07,
+        dnf_left_to_right=4.07,
+        dnf_best_global=3.69,
+        dnf_best_per_output=3.47,
+        qm=3.48,
+        exact=3.03,
+    ),
+    "3-3": BenchmarkReference(
+        total=40320,
+        dnf_no_simplify=23.00,
+        dnf_right_to_left=15.27,
+        dnf_left_to_right=15.36,
+    ),
 }
 
 BENCH_LABELS = [
-    ("base", "СДНФ без упрощения"),
-    ("dr", "ДНФ, порядок →"),
-    ("dl", "ДНФ, порядок ←"),
-    ("bestG", "ДНФ, глобальный выбор"),
-    ("bestP", "ДНФ, порядок по выходам"),
+    ("dnf_no_simplify", "СДНФ без упрощения"),
+    ("dnf_right_to_left", "ДНФ, порядок →"),
+    ("dnf_left_to_right", "ДНФ, порядок ←"),
+    ("dnf_best_global", "ДНФ, глобальный выбор"),
+    ("dnf_best_per_output", "ДНФ, порядок по выходам"),
     ("qm", "Куайн–Маккласки"),
     ("exact", "Точный синтез"),
 ]
 
-# Отображения X → Y. Коэффициенты Жегалкина строятся из них при импорте.
+
 PRESETS = [
     {
         "key": "parity",
-        "name": "Бит чётности 2→3",
+        "name": "Бит чётности",
         "n": 2,
         "m": 3,
         "map": [0, 3, 6, 5],
-        "note": "y1=x1, y2=x1⊕x2, y3=x2. Глобальный порядок ДНФ даёт 5 элементов, порядок по выходам — 0.",
     },
     {
         "key": "report",
-        "name": "Пример отчёта 2→2",
+        "name": "Пример отчёта",
         "n": 2,
         "m": 2,
         "map": [1, 3, 2, 0],
-        "note": "y1=x1⊕x2, y2=¬x1. СДНФ 7 элементов, точный минимум 5.",
     },
     {
         "key": "collision",
@@ -67,30 +90,26 @@ PRESETS = [
         "n": 2,
         "m": 2,
         "map": [0, 1, 1, 3],
-        "note": "y1=x1∧x2, y2=x1∨x2. Наборы 01 и 10 дают 01 — восстановление невозможно.",
     },
     {
         "key": "toffoli",
-        "name": "Тоффоли 3→3",
+        "name": "Тоффоли",
         "n": 3,
         "m": 3,
         "map": [0, 1, 2, 3, 4, 5, 7, 6],
-        "note": "y3=x3⊕x1x2. СДНФ 23 элемента, сокращённые ДНФ 9, АНФ 5.",
     },
     {
         "key": "affine",
-        "name": "Аффинная с общим XOR",
+        "name": "Общий XOR",
         "n": 3,
         "m": 3,
         "map": [0, 6, 3, 5, 1, 7, 2, 4],
-        "note": "y1=x3, y2=x2⊕x3, y3=x1⊕x2. Общий узел экономит один XOR.",
     },
     {
         "key": "swap",
-        "name": "Обмен входов 2→2",
+        "name": "Обмен входов",
         "n": 2,
         "m": 2,
         "map": [0, 2, 1, 3],
-        "note": "Чистые провода, ноль элементов.",
     },
 ]
