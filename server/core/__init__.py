@@ -1,6 +1,3 @@
-# server/core/__init__.py
-"""Чистое ядро. Не импортирует ничего из server.services, server.db, fastapi."""
-
 from .boolean import (
     bits,
     pack,

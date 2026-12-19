@@ -1,4 +1,3 @@
-# server/core/boolean.py
 """Булевы примитивы: биты, упаковка, преобразование Мёбиуса, вычисление АНФ."""
 
 from __future__ import annotations

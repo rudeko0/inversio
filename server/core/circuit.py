@@ -1,11 +1,9 @@
-# server/core/circuit.py
 """Схема из И / ИЛИ / НЕ с переиспользованием общих узлов и тремя моделями стоимости."""
 
 from __future__ import annotations
 from .boolean import bits, pack
 
 COST_MODELS = ("gates", "binary", "transistors")
-# Транзисторная модель: НЕ — 2, И и ИЛИ — 6 (КМОП, NAND/NOR + инвертор).
 TRANSISTORS = {"НЕ": 2, "И": 6, "ИЛИ": 6}
 
 

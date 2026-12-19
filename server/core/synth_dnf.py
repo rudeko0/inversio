@@ -1,4 +1,3 @@
-# server/core/synth_dnf.py
 """Алгоритм 1: СДНФ по достижимым единицам с удалением литералов."""
 
 from __future__ import annotations

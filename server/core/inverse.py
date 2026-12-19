@@ -1,4 +1,3 @@
-# server/core/inverse.py
 """Обратимость, аффинность и независимая проверка восстановления."""
 
 from __future__ import annotations
